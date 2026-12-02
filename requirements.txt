@@ -1,0 +1,6 @@
+pandas>=2.0
+catboost>=1.2
+huggingface_hub
+fastapi
+uvicorn
+python-multipart
