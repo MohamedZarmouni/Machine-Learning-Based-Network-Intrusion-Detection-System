@@ -5,5 +5,8 @@ venv/
 .env
 .ipynb_checkpoints/
 .DS_Store
+ HEAD
 
 datasets/cic-ids-2017/
+
+ 72dde6c17f9423d4ff512fd51537474728c27aaa
