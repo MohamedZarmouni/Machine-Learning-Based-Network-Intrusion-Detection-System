@@ -1,1 +1,19 @@
+# Datasets
 dataset/
+datasets/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.venv/
+
+# Environment variables
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+# System
+.DS_Store
