@@ -1,66 +1,101 @@
+import numpy as np
 import pandas as pd
-
 from catboost import CatBoostClassifier
 from huggingface_hub import hf_hub_download
 
+REPO_ID = "pop123ux/pcap-ml-traffic-classifier"
+MODEL_FILE = "cicids_catboost.cbm"
+
+
+def load_csv(source):
+    """Lit un CSV (chemin ou fichier importé) avec des messages d'erreur clairs."""
+    try:
+        data = pd.read_csv(source)
+    except pd.errors.EmptyDataError:
+        raise ValueError("Le fichier est vide.")
+    except (pd.errors.ParserError, UnicodeDecodeError):
+        raise ValueError("Le fichier n'est pas un CSV valide.")
+    if data.empty:
+        raise ValueError("Le fichier ne contient aucune ligne de données.")
+    return data
+
 
 class IntrusionDetector:
+    """Charge le modèle NIDS-CatBoost pré-entraîné et classe des flux réseau.
 
-    def __init__(self):
+    Classification binaire : 0 = Benign, 1 = Malicious.
+    Le modèle n'est jamais réentraîné.
+    """
 
-        # Télécharger le modèle pré-entraîné
-        model_path = hf_hub_download(
-            repo_id="pop123ux/pcap-ml-traffic-classifier",
-            filename="cicids_catboost.cbm"
-        )
+    def __init__(self, model_path=None):
+        # model_path permet d'utiliser un fichier .cbm local (tests, hors-ligne)
+        if model_path is None:
+            model_path = hf_hub_download(repo_id=REPO_ID, filename=MODEL_FILE)
 
-        # Charger le modèle
         self.model = CatBoostClassifier()
-
         self.model.load_model(model_path)
 
-        # Récupérer les caractéristiques attendues
-        self.features = self.model.feature_names_
+        # Les 78 caractéristiques attendues, dans l'ordre du modèle
+        self.features = list(self.model.feature_names_)
 
-        print("CatBoost model loaded!")
-        print("Expected features:", len(self.features))
+    def prepare(self, data):
+        """Valide les colonnes et nettoie les valeurs.
 
-
-    def predict(self, csv_file):
-
-        # Lire les données
-        data = pd.read_csv(csv_file)
-
-        # Vérifier les caractéristiques
-        missing = set(self.features) - set(data.columns)
+        Retourne (X, avertissements). Lève ValueError si des colonnes manquent.
+        """
+        missing = [f for f in self.features if f not in data.columns]
 
         if missing:
+            # Certains CSV de CIC-IDS-2017 ont des espaces au début des noms
+            stripped = data.rename(columns=lambda c: str(c).strip())
+            if all(f in stripped.columns for f in self.features):
+                data = stripped
+                missing = []
+
+        if missing:
+            shown = ", ".join(missing[:10]) + (" ..." if len(missing) > 10 else "")
             raise ValueError(
-                f"Missing features: {missing}"
+                f"{len(missing)} caractéristique(s) manquante(s) sur "
+                f"{len(self.features)} : {shown}"
             )
 
-        # Sélectionner les caractéristiques dans le bon ordre
-        X = data[self.features]
+        # Seules les 78 caractéristiques, dans le bon ordre (les autres colonnes sont ignorées)
+        X = data[self.features].copy()
+        warnings = []
 
-        # Effectuer les prédictions
-        predictions = self.model.predict(X)
+        before = int(X.isna().sum().sum())
+        X = X.apply(pd.to_numeric, errors="coerce")
+        n_text = int(X.isna().sum().sum()) - before
+        if n_text:
+            warnings.append(f"{n_text} valeur(s) non numérique(s) traitée(s) comme manquante(s).")
 
-        probabilities = self.model.predict_proba(X)
+        n_inf = int(np.isinf(X.to_numpy(dtype="float64")).sum())
+        if n_inf:
+            X = X.replace([np.inf, -np.inf], np.nan)
+            warnings.append(f"{n_inf} valeur(s) infinie(s) traitée(s) comme manquante(s).")
 
-        results = []
+        n_nan = int(X.isna().sum().sum())
+        if n_nan:
+            warnings.append(f"{n_nan} valeur(s) manquante(s) au total : les prédictions concernées sont moins fiables.")
 
-        for i, prediction in enumerate(predictions):
+        return X, warnings
 
-            label = int(prediction[0])
+    def predict(self, data):
+        """Classe chaque flux. Retourne (DataFrame des résultats, avertissements)."""
+        X, warnings = self.prepare(data)
 
-            results.append({
-                "prediction": (
-                    "Malicious" if label == 1 else "Benign"
-                ),
+        labels = np.asarray(self.model.predict(X)).astype(int).ravel()
+        proba = self.model.predict_proba(X)
+        malicious_col = list(self.model.classes_).index(1)
+        p_malicious = proba[:, malicious_col]
 
-                "confidence": float(
-                    probabilities[i][label]
-                )
-            })
-
-        return results
+        results = pd.DataFrame(
+            {
+                "prediction": np.where(labels == 1, "Malicious", "Benign"),
+                "label": labels,
+                "malicious_probability": p_malicious,
+                "confidence": np.where(labels == 1, p_malicious, 1 - p_malicious),
+            },
+            index=X.index,
+        )
+        return results, warnings
