@@ -64,8 +64,19 @@ Les CSV de CIC-IDS-2017 ne sont pas versionnés (`.gitignore`). Résultats bruts
   positifs écrasent la précision (0.02), même si 27 attaques sur 36 sont détectées.
 - Traitement rapide : moins de 3 s par fichier.
 
+
+
 ### Limite
 
 Le modèle a été entraîné sur CIC-IDS-2017 : ces chiffres sont probablement optimistes et ne
-mesurent pas la généralisation. Le test réel se fera avec le CSV de PBI-03 et la sortie de
-CICFlowMeter (PBI-19).
+mesurent pas la généralisation. Le test indépendant se fera avec la sortie de CICFlowMeter (PBI-19).
+
+### Vérification croisée
+
+Les effectifs obtenus avec `compare.py` sur `Friday-WorkingHours-Afternoon-DDos` (225 745 flux :
+128 027 DDoS, 97 718 BENIGN) sont identiques à ceux de l'EDA de PBI-03
+(`notebooks/exploration_cic_ids_2017.ipynb`).
+
+Les valeurs manquantes (4) et infinies (64) relevées dans l'EDA concernent `Flow Bytes/s` et
+`Flow Packets/s`, qui ne font pas partie des 78 caractéristiques du modèle : elles n'affectent pas
+les prédictions.
