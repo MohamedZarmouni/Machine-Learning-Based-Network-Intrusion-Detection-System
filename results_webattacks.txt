@@ -1,0 +1,21 @@
+﻿Fichier            : datasets/cic-ids-2017/Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv
+Flux analys├®s      : 170366  (170366 pr├®dictions)
+Temps de traitement: 1.03 s
+
+Matrice de confusion (lignes = r├®el, colonnes = pr├®dit)
+              Benign  Malicious
+  Benign      168094         92
+  Malicious       13       2167
+
+Accuracy  : 0.9994
+Precision : 0.9593
+Recall    : 0.9940
+F1-score  : 0.9763
+
+D├®tection par ├®tiquette d'origine :
+                              flux  detectes_malicious  taux_malicious
+Label                                                                 
+BENIGN                      168186                  92           0.001
+Web Attack ´┐¢ Brute Force      1507                1501           0.996
+Web Attack ´┐¢ Sql Injection      21                  20           0.952
+Web Attack ´┐¢ XSS               652                 646           0.991
