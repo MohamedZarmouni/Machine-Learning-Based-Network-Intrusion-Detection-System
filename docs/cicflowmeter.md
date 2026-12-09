@@ -6,7 +6,7 @@
 
 ## 1. Résumé
 
-- CICFlowMeter 4.0 a été compilé et utilisé avec succès sous Windows. Un PCAP de test (24 Mo, 26 606 paquets) a produit **254 flux** dans un CSV de **84 colonnes**.
+- CICFlowMeter 4.0 a été compilé et utilisé avec succès sous Windows. Un PCAP de test (24 Mo, 26 606 paquets) a produit **253 flux** (l'outil en annonce 254 dans son journal) dans un CSV de **84 colonnes**.
 - Le CSV n'est **pas utilisable tel quel** par le modèle : sur les 76 caractéristiques attendues, 55 ont le même nom, **20 ont un nom différent** et **1 est absente** (`Fwd Header Length.1`).
 - Toutes les informations nécessaires sont présentes. Il suffit de **renommer 20 colonnes**, **recopier 1 colonne** et **sélectionner les colonnes par nom** dans l'ordre du modèle (voir section 6). Ce traitement est repris dans le PBI-05.
 - L'installation est longue et fragile : l'outil est distribué en code source et dépend de versions anciennes (Java 8, Gradle 4.2, jnetpcap 1.4).
@@ -104,7 +104,7 @@ Le PCAP a été capturé avec Wireshark au format `.pcap` (pas `.pcapng`) pendan
 
 - `Packet stats: Total=26606, Valid=26341, Discarded=265`
 - `test.pcap is done. total 254 flows`
-- Fichier produit : `test.pcap_Flow.csv`, 254 lignes de flux, **84 colonnes**
+- Fichier produit : `test.pcap_Flow.csv`, 253 lignes de flux (le journal de l'outil annonce 254, écart non expliqué), **84 colonnes**
 
 Les messages `Forward flow closed due to FIN Flag` sont des journaux normaux, pas des erreurs.
 
@@ -199,7 +199,7 @@ X = df[model.feature_names_]   # bon ordre, colonnes en trop ignorées
 
 ## 7. Valeurs infinies ou manquantes
 
-Sur le CSV de test, la recherche de `Infinity` et `NaN` donne **0 occurrence**. Ce résultat vient d'un seul fichier de 254 flux : la validation du PBI-05 doit quand même gérer ces valeurs, car elles peuvent apparaître avec d'autres captures (flux très courts, divisions par zéro).
+Sur le CSV de test, la recherche de `Infinity` et `NaN` donne **0 occurrence**. Ce résultat vient d'un seul fichier de 253 flux : la validation du PBI-05 doit quand même gérer ces valeurs, car elles peuvent apparaître avec d'autres captures (flux très courts, divisions par zéro).
 
 ## 8. Limites et suite
 

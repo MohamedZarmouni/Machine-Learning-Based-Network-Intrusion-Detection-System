@@ -6,6 +6,57 @@ from huggingface_hub import hf_hub_download
 REPO_ID = "pop123ux/pcap-ml-traffic-classifier"
 MODEL_FILE = "cicids_catboost.cbm"
 
+# PBI-19 : CICFlowMeter 4.0 n'écrit pas certains noms de colonnes comme le modèle.
+# Correspondance {nom produit par CICFlowMeter 4.0 : nom attendu par le modèle}.
+# Voir docs/cicflowmeter.md, section 6.
+CICFLOWMETER_RENAMES = {
+    "Dst Port": "Destination Port",
+    "Total Fwd Packet": "Total Fwd Packets",
+    "Total Bwd packets": "Total Backward Packets",
+    "Total Length of Fwd Packet": "Total Length of Fwd Packets",
+    "Total Length of Bwd Packet": "Total Length of Bwd Packets",
+    "Packet Length Min": "Min Packet Length",
+    "Packet Length Max": "Max Packet Length",
+    "CWR Flag Count": "CWE Flag Count",
+    "Fwd Segment Size Avg": "Avg Fwd Segment Size",
+    "Bwd Segment Size Avg": "Avg Bwd Segment Size",
+    "Fwd Bytes/Bulk Avg": "Fwd Avg Bytes/Bulk",
+    "Fwd Packet/Bulk Avg": "Fwd Avg Packets/Bulk",
+    "Fwd Bulk Rate Avg": "Fwd Avg Bulk Rate",
+    "Bwd Bytes/Bulk Avg": "Bwd Avg Bytes/Bulk",
+    "Bwd Packet/Bulk Avg": "Bwd Avg Packets/Bulk",
+    "Bwd Bulk Rate Avg": "Bwd Avg Bulk Rate",
+    "FWD Init Win Bytes": "Init_Win_bytes_forward",
+    "Bwd Init Win Bytes": "Init_Win_bytes_backward",
+    "Fwd Act Data Pkts": "act_data_pkt_fwd",
+    "Fwd Seg Size Min": "min_seg_size_forward",
+}
+
+
+def adapt_columns(data):
+    """Adapte les noms de colonnes d'un CSV de CICFlowMeter 4.0 à ceux du modèle.
+
+    - supprime les espaces autour des noms ;
+    - renomme les colonnes listées dans CICFLOWMETER_RENAMES ;
+    - recrée "Fwd Header Length.1" (doublon de "Fwd Header Length" dans le dataset d'entraînement).
+
+    Un CSV qui a déjà les bons noms (ex. CIC-IDS-2017) n'est pas modifié.
+    """
+    data = data.rename(columns=lambda c: str(c).strip())
+
+    # On ne renomme que si le nom cible n'existe pas déjà (évite les colonnes en double)
+    renames = {
+        old: new
+        for old, new in CICFLOWMETER_RENAMES.items()
+        if old in data.columns and new not in data.columns
+    }
+    data = data.rename(columns=renames)
+
+    if "Fwd Header Length.1" not in data.columns and "Fwd Header Length" in data.columns:
+        data = data.copy()
+        data["Fwd Header Length.1"] = data["Fwd Header Length"]
+    return data
+
 
 def load_csv(source):
     """Lit un CSV (chemin ou fichier importé) avec des messages d'erreur clairs."""
@@ -43,6 +94,7 @@ class IntrusionDetector:
 
         Retourne (X, avertissements). Lève ValueError si des colonnes manquent.
         """
+        data = adapt_columns(data)  # PBI-19 : accepte aussi les CSV de CICFlowMeter 4.0
         missing = [f for f in self.features if f not in data.columns]
 
         if missing:
