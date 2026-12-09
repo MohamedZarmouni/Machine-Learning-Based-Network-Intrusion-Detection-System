@@ -1,12 +1,20 @@
+# Datasets
+dataset/
+datasets/
+
+# Python
 __pycache__/
 *.pyc
+*.pyo
 venv/
 .venv/
+
+# Environment variables
 .env
+
+# Jupyter
 .ipynb_checkpoints/
+# System
 .DS_Store
- HEAD
 
 datasets/cic-ids-2017/
-
- 72dde6c17f9423d4ff512fd51537474728c27aaa
