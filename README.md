@@ -33,3 +33,39 @@ Le modèle ne lit pas les fichiers PCAP : ils doivent d'abord être convertis en
 - `app.py` : interface Streamlit
 - `machine_learning/detector.py` : chargement du modèle, validation des colonnes, prédiction
 - `datasets/` : CSV de test
+
+
+
+## PBI-06 : Comparaison du classifieur avec de vraies attaques
+
+Le modèle CatBoost pré-entraîné (`cicids_catboost.cbm`, Hugging Face) est testé sur des fichiers
+étiquetés de CIC-IDS-2017 avec `compare.py`. Classification binaire : BENIGN = 0, attaque = 1.
+
+### Utilisation
+
+    python compare.py datasets/cic-ids-2017/<fichier>.csv
+
+Les CSV de CIC-IDS-2017 ne sont pas versionnés (`.gitignore`). Résultats bruts : `results_*.txt`.
+
+### Résultats
+
+| Fichier | Flux | Accuracy | Precision | Recall | F1 |
+|---|---|---|---|---|---|
+| Friday-Morning (Bot) | 191 033 | 0.9991 | 0.9518 | 0.9634 | 0.9575 |
+| Friday-Afternoon-DDoS | 225 745 | 0.9988 | 0.9982 | 0.9998 | 0.9990 |
+| Friday-Afternoon-PortScan | 286 467 | 0.9977 | 0.9959 | 1.0000 | 0.9979 |
+| Thursday-Morning-WebAttacks | 170 366 | 0.9994 | 0.9593 | 0.9940 | 0.9763 |
+| Thursday-Afternoon-Infiltration | 288 602 | 0.9961 | 0.0236 | 0.7500 | 0.0458 |
+
+### Analyse
+
+- DDoS, PortScan, WebAttacks et Bot : recall > 0.96, faux positifs entre 0.1 % et 0.5 % du trafic BENIGN.
+- Infiltration est le point faible : seulement 36 flux malveillants sur 288 602, donc 1 115 faux
+  positifs écrasent la précision (0.02), même si 27 attaques sur 36 sont détectées.
+- Traitement rapide : moins de 3 s par fichier.
+
+### Limite
+
+Le modèle a été entraîné sur CIC-IDS-2017 : ces chiffres sont probablement optimistes et ne
+mesurent pas la généralisation. Le test réel se fera avec le CSV de PBI-03 et la sortie de
+CICFlowMeter (PBI-19).
