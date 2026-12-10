@@ -3,6 +3,7 @@ import time
 
 import pandas as pd
 import streamlit as st
+from machine_learning.ranking import rank_flows
 
 from machine_learning.detector import IntrusionDetector, load_csv
 
@@ -75,6 +76,24 @@ if report:
     view = view.sort_values("malicious_probability", ascending=False)
     st.dataframe(view)
 
+        # PBI-09 : les flux les plus suspects (ajout, le tableau ci-dessus est inchangé)
+    st.subheader("Les flux les plus suspects")
+    top_n = st.number_input(
+        "Nombre de flux affichés",
+        min_value=1,
+        max_value=total,
+        value=min(total, 10),
+        step=5,
+    )
+    st.dataframe(
+        rank_flows(results).head(int(top_n)),
+        column_config={
+            "malicious_probability": st.column_config.ProgressColumn(
+                "Probabilité Malicious", min_value=0.0, max_value=1.0, format="%.3f"
+            ),
+            "confidence": st.column_config.NumberColumn("Confiance", format="%.3f"),
+        },
+    )
     st.download_button(
         "Télécharger les résultats (CSV)",
         results.to_csv(index_label="ligne").encode("utf-8"),
