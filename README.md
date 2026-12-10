@@ -80,3 +80,15 @@ Les effectifs obtenus avec `compare.py` sur `Friday-WorkingHours-Afternoon-DDos`
 Les valeurs manquantes (4) et infinies (64) relevées dans l'EDA concernent `Flow Bytes/s` et
 `Flow Packets/s`, qui ne font pas partie des 78 caractéristiques du modèle : elles n'affectent pas
 les prédictions.
+
+
+
+## Tests
+
+pytest tests/ -v
+
+Les tests utilisent un petit modèle local (pas besoin d'Internet).
+Pour tester avec le vrai modèle Hugging Face :
+
+NIDS_REAL_MODEL=1 pytest tests/ -v      # Linux/Mac
+$env:NIDS_REAL_MODEL=1; pytest tests/ -v   # Windows PowerShell
