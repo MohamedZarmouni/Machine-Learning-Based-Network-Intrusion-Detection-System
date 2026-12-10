@@ -1,0 +1,14 @@
+{
+"meta":{"test_sets":[],"test_metrics":[],"learn_metrics":[{"best_value":"Min","name":"Logloss"}],"launch_mode":"Train","parameters":"","iteration_count":10,"learn_sets":["learn"],"name":"experiment"},
+"iterations":[
+{"learn":[0.2465012169],"iteration":0,"passed_time":0.1469052505,"remaining_time":1.322147254},
+{"learn":[0.08652772903],"iteration":1,"passed_time":0.1566288371,"remaining_time":0.6265153482},
+{"learn":[0.05513266563],"iteration":2,"passed_time":0.1664003277,"remaining_time":0.3882674312},
+{"learn":[0.05316110611],"iteration":3,"passed_time":0.1757845839,"remaining_time":0.2636768759},
+{"learn":[0.0269257164],"iteration":4,"passed_time":0.1854480284,"remaining_time":0.1854480284},
+{"learn":[0.01607985258],"iteration":5,"passed_time":0.1952101091,"remaining_time":0.1301400727},
+{"learn":[0.01093888283],"iteration":6,"passed_time":0.2048590772,"remaining_time":0.08779674737},
+{"learn":[0.01080320835],"iteration":7,"passed_time":0.2146240584,"remaining_time":0.0536560146},
+{"learn":[0.008494752645],"iteration":8,"passed_time":0.2241888601,"remaining_time":0.02490987334},
+{"learn":[0.008162930012],"iteration":9,"passed_time":0.2339629349,"remaining_time":0}
+]}
