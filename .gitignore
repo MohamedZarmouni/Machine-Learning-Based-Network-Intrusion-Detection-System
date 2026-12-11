@@ -19,3 +19,6 @@ venv/
 
 datasets/cic-ids-2017/
 catboost_info/
+
+# Journal des detections (PBI-12)
+journal_detections.csv

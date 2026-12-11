@@ -5,3 +5,5 @@ huggingface_hub
 streamlit
 plotly
 scikit-learn
+
+pytest

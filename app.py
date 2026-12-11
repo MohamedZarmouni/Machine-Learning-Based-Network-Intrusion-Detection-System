@@ -5,6 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from machine_learning.detector import IntrusionDetector, load_csv
+from machine_learning.journal import enregistrer_detection
 
 st.set_page_config(page_title="ML-NIDS", layout="wide")
 
@@ -34,6 +35,10 @@ if st.button("Lancer la détection", type="primary", disabled=uploaded is None):
         start = time.perf_counter()
         results, warnings = detector.predict(data)
         elapsed = time.perf_counter() - start
+        try:
+            enregistrer_detection(uploaded.name, results)
+        except OSError as error:
+            warnings.append(f"Journal des détections non mis à jour : {error}")
         st.session_state["report"] = {
             "results": results,
             "warnings": warnings,

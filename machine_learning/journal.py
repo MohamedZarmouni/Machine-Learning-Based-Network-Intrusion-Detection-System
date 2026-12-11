@@ -1,0 +1,37 @@
+﻿"""Journal des détections (PBI-12).
+
+Chaque détection ajoute une ligne dans journal_detections.csv :
+date, fichier analysé, nombre de flux, nombre de Malicious et de Benign.
+"""
+import csv
+from datetime import datetime
+from pathlib import Path
+
+# À la racine du projet, quel que soit le dossier d'où Streamlit est lancé
+JOURNAL_PAR_DEFAUT = Path(__file__).resolve().parents[1] / "journal_detections.csv"
+COLONNES = ["date", "fichier", "flux_analyses", "flux_malicious", "flux_benign"]
+
+
+def enregistrer_detection(nom_fichier, resultats, chemin=JOURNAL_PAR_DEFAUT):
+    """Ajoute une ligne au journal et la retourne.
+
+    Crée le fichier (avec son en-tête) au premier appel.
+    `resultats` est le tableau renvoyé par IntrusionDetector.predict (colonne "label").
+    """
+    chemin = Path(chemin)
+    total = len(resultats)
+    malicious = int((resultats["label"] == 1).sum())
+    ligne = {
+        "date": datetime.now().isoformat(timespec="seconds"),
+        "fichier": nom_fichier,
+        "flux_analyses": total,
+        "flux_malicious": malicious,
+        "flux_benign": total - malicious,
+    }
+    nouveau = not chemin.exists() or chemin.stat().st_size == 0
+    with open(chemin, "a", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=COLONNES)
+        if nouveau:
+            writer.writeheader()
+        writer.writerow(ligne)
+    return ligne
