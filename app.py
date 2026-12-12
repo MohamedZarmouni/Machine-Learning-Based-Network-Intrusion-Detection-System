@@ -7,6 +7,7 @@ from machine_learning.ranking import rank_flows
 
 from machine_learning.detector import IntrusionDetector, load_csv
 from machine_learning.journal import enregistrer_detection
+from machine_learning.journal import JOURNAL_PAR_DEFAUT, enregistrer_detection
 
 st.set_page_config(page_title="ML-NIDS", layout="wide")
 
@@ -36,15 +37,18 @@ if st.button("Lancer la détection", type="primary", disabled=uploaded is None):
         start = time.perf_counter()
         results, warnings = detector.predict(data)
         elapsed = time.perf_counter() - start
+        journal_ok = True
         try:
             enregistrer_detection(uploaded.name, results)
         except OSError as error:
+            journal_ok = False
             warnings.append(f"Journal des détections non mis à jour : {error}")
         st.session_state["report"] = {
             "results": results,
             "warnings": warnings,
             "elapsed": elapsed,
             "filename": uploaded.name,
+            "journal_ok": journal_ok,
         }
     except ValueError as error:
         st.session_state.pop("report", None)
@@ -64,6 +68,9 @@ if report:
         st.error(f"{malicious} flux malveillant(s) détecté(s) sur {total}.")
     else:
         st.success("Aucun flux malveillant détecté.")
+
+    if report.get("journal_ok"):
+        st.caption("Cette détection a été enregistrée dans le journal (journal_detections.csv).")
 
     for message in report["warnings"]:
         st.warning(message)
@@ -105,3 +112,9 @@ if report:
         file_name="resultats_detection.csv",
         mime="text/csv",
     )
+
+with st.expander("Journal des détections (10 dernières)"):
+    if JOURNAL_PAR_DEFAUT.exists():
+        st.dataframe(pd.read_csv(JOURNAL_PAR_DEFAUT).tail(10).iloc[::-1])
+    else:
+        st.caption("Aucune détection enregistrée pour le moment.")
