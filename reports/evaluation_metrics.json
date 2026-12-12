@@ -1,0 +1,15 @@
+{
+    "dataset": "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv",
+    "sample_size": 10000,
+    "classes": {
+        "0": "Benign",
+        "1": "Malicious"
+    },
+    "metrics": {
+        "accuracy": 0.9983,
+        "precision": 0.9970077797725913,
+        "recall": 0.9996,
+        "f1_score": 0.99830220713073
+    },
+    "limitations": "Le mod\u00e8le a \u00e9t\u00e9 entra\u00een\u00e9 sur CIC-IDS-2017. Cette \u00e9valuation sur le m\u00eame dataset ne d\u00e9montre pas sa g\u00e9n\u00e9ralisation \u00e0 d'autres r\u00e9seaux."
+}
