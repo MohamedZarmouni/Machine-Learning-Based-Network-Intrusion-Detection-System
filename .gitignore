@@ -22,3 +22,14 @@ catboost_info/
 
 # Journal des detections (PBI-12)
 journal_detections.csv
+
+# PBI-37 : trafic reel et resultats locaux (jamais versionnes)
+data_local/
+*.pcap
+*.pcapng
+*.PCAP
+*.PCAPNG
+resultats_trafic_reel*.csv
+real_traffic_results*.csv
+# datasets/traffic.csv est deja suivi par Git : on ne l'exclut pas.
+!datasets/traffic.csv
