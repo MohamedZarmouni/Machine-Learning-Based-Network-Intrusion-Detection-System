@@ -2,7 +2,7 @@
 
 **Ticket :** PBI-37 — validation du pipeline complet hors du dataset CIC-IDS-2017
 **Responsable :** Zineb
-**Statut :** scénarios prévus, résultats **non mesurés** (à compléter après exécution sur les vrais CSV)
+**Statut :** scénarios prévus, résultat du **trafic normal mesuré** ; les autres scénarios restent à compléter après exécution sur les vrais CSV
 
 ## 1. Objectif
 
@@ -58,7 +58,7 @@ Le modèle utilisé est, par ordre de priorité : `--model-path`, puis la variab
 | Scénario | Flux totaux | Flux attaquant | % Malicious (attaquant) | Flux reste | % Malicious (reste) | Accord avec l'attendu | Remarques |
 |---|---:|---:|---:|---:|---:|---|---|
 | CTU-13 Botnet-50 | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER |
-| Trafic normal à nous | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER |
+| Trafic normal à nous | 234 | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | 234/234 (100 %) | PCAP fourni par Hanae (`test (1).pcap`, 25 354 paquets), converti avec CICFlowMeter 4.0 et JDK 8 ; 0 `Malicious` au total, aucun avertissement. |
 | Scan de ports (notre machine / VM) | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER |
 | CIC-IDS-2017 lundi normal (optionnel) | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER |
 | CIC-IDS-2017 vendredi DDoS (optionnel) | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER | À COMPLÉTER |
