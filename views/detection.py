@@ -5,8 +5,8 @@ from datetime import datetime
 import pandas as pd
 import streamlit as st
 
-from machine_learning.detector import load_csv
 from machine_learning.journal import enregistrer_detection
+from machine_learning.pcap_import import load_uploaded_flows
 from machine_learning.ranking import rank_flows
 from ui.charts import distribution_chart, donut_chart
 from ui.common import (
@@ -60,20 +60,21 @@ def _show_import_view():
         st.markdown('<div class="divider"></div>', unsafe_allow_html=True)
 
         if source == "PCAP":
-            st.info("L'import PCAP sera disponible prochainement (conversion CICFlowMeter).")
-            st.file_uploader("Importer un fichier PCAP", type=["pcap"], disabled=True)
-            st.caption("Format attendu : fichier de capture réseau .pcap (non traité pour le moment).")
-            st.button("Analyser le fichier", type="primary", disabled=True)
-            return
-
-        uploaded = st.file_uploader(
-            f"Importer un fichier CSV ({len(detector.features)} caractéristiques CICFlowMeter)",
-            type=["csv"],
-        )
-        st.caption(f"Format attendu : CSV avec les {len(detector.features)} caractéristiques utilisées par le modèle.")
+            uploaded = st.file_uploader("Importer un fichier PCAP", type=["pcap", "pcapng"])
+            st.caption(
+                "Format attendu : capture réseau .pcap ou .pcapng. Elle est convertie en flux "
+                "par CICFlowMeter (cela peut prendre quelques minutes)."
+            )
+        else:
+            uploaded = st.file_uploader(
+                f"Importer un fichier CSV ({len(detector.features)} caractéristiques CICFlowMeter)",
+                type=["csv"],
+            )
+            st.caption(f"Format attendu : CSV avec les {len(detector.features)} caractéristiques utilisées par le modèle.")
         if st.button("Analyser le fichier", type="primary", disabled=uploaded is None):
             try:
-                data = load_csv(uploaded)
+                with st.spinner("Lecture du fichier (la conversion d'un PCAP peut prendre quelques minutes)..."):
+                    data = load_uploaded_flows(uploaded)
                 start = time.perf_counter()
                 results, warnings = detector.predict(data)
                 elapsed = time.perf_counter() - start
@@ -97,8 +98,6 @@ def _show_import_view():
                 st.session_state[REPORT_KEY] = None
                 st.session_state[DETECTION_VIEW_KEY] = VIEW_IMPORT
                 st.error(str(error))
-
-
 def _results_table(results, title="Résultats détaillés"):
     base = rank_flows(results).copy().reset_index().rename(
         columns={
