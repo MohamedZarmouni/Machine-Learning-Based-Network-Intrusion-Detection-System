@@ -5,6 +5,7 @@ Lancer depuis la racine du dépôt :  pytest tests/ -v
 import numpy as np
 import pandas as pd
 import pytest
+import io
 
 from detector import adapt_columns, load_csv
 
@@ -174,3 +175,24 @@ def test_colonnes_du_resultat(detector, df_modele):
         "prediction", "label", "malicious_probability", "confidence"
     ]
     assert resultats["malicious_probability"].between(0, 1).all()
+def test_csv_depassement_nombre_max_lignes_refuse(monkeypatch):
+    import detector
+
+    monkeypatch.setattr(detector, "MAX_CSV_ROWS", 2)
+
+    csv_content = "nom,valeur\nA,1\nB,2\nC,3\n"
+
+    with pytest.raises(ValueError, match="dépasse la limite"):
+        load_csv(io.StringIO(csv_content))
+
+
+def test_csv_dans_limite_nombre_lignes_accepte(monkeypatch):
+    import detector
+
+    monkeypatch.setattr(detector, "MAX_CSV_ROWS", 2)
+
+    csv_content = "nom,valeur\nA,1\nB,2\n"
+
+    data = load_csv(io.StringIO(csv_content))
+
+    assert len(data) == 2

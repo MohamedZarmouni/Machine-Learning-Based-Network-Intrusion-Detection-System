@@ -5,6 +5,7 @@ from huggingface_hub import hf_hub_download
 
 REPO_ID = "pop123ux/pcap-ml-traffic-classifier"
 MODEL_FILE = "cicids_catboost.cbm"
+MAX_CSV_ROWS = 500_000
 
 # PBI-19 : CICFlowMeter 4.0 n'écrit pas certains noms de colonnes comme le modèle.
 # Correspondance {nom produit par CICFlowMeter 4.0 : nom attendu par le modèle}.
@@ -59,15 +60,22 @@ def adapt_columns(data):
 
 
 def load_csv(source):
-    """Lit un CSV (chemin ou fichier importé) avec des messages d'erreur clairs."""
+    """Lit un CSV en vérifiant son contenu et le nombre maximal de lignes."""
     try:
-        data = pd.read_csv(source)
+        data = pd.read_csv(source, nrows=MAX_CSV_ROWS + 1)
     except pd.errors.EmptyDataError:
         raise ValueError("Le fichier est vide.")
     except (pd.errors.ParserError, UnicodeDecodeError):
         raise ValueError("Le fichier n'est pas un CSV valide.")
+
     if data.empty:
         raise ValueError("Le fichier ne contient aucune ligne de données.")
+
+    if len(data) > MAX_CSV_ROWS:
+        raise ValueError(
+            f"Le fichier dépasse la limite de {MAX_CSV_ROWS:,} lignes autorisées."
+        )
+
     return data
 
 
