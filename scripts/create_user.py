@@ -34,6 +34,9 @@ def main() -> int:
     if not password:
         print("Erreur : le mot de passe ne peut pas être vide.")
         return 1
+    if len(password) < 12:
+        print("Erreur : le mot de passe doit contenir au moins 12 caractères.")
+        return 1
     if password != confirmation:
         print("Erreur : les deux saisies ne correspondent pas.")
         return 1

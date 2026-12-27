@@ -20,6 +20,7 @@ AUTH_ENV_VAR = "NIDS_AUTH_FILE"
 PBKDF2_ALGORITHM = "pbkdf2_sha256"
 PBKDF2_ITERATIONS = 600_000
 SALT_BYTES = 16
+MIN_PASSWORD_LENGTH = 12
 MAX_FAILED_ATTEMPTS = 5
 LOCK_SECONDS = 30
 GENERIC_LOGIN_ERROR = "Identifiant ou mot de passe incorrect."
@@ -80,6 +81,13 @@ def load_user_store(path: Path | None = None) -> dict:
     return data
 
 
+def validate_password_strength(password: str) -> None:
+    if not isinstance(password, str) or len(password) < MIN_PASSWORD_LENGTH:
+        raise ValueError(
+            f"Le mot de passe doit contenir au moins {MIN_PASSWORD_LENGTH} caractères."
+        )
+
+
 def hash_password(password: str, salt: bytes | None = None, iterations: int = PBKDF2_ITERATIONS) -> dict:
     if not isinstance(password, str) or not password:
         raise ValueError("mot de passe invalide")
@@ -124,7 +132,7 @@ def authenticate(username: str, password: str, store: dict) -> bool:
 
     typed_username = username.strip() if isinstance(username, str) else ""
     stored_username = record["username"]
-    username_ok = hmac.compare_digest(typed_username, stored_username)
+    username_ok = hmac.compare_digest(typed_username.encode("utf-8"), stored_username.encode("utf-8"))
     password_ok = verify_password(password or "", record)
     # On évalue toujours le hash avant de répondre.
     return username_ok and password_ok
@@ -134,6 +142,7 @@ def create_or_replace_user(username: str, password: str, iterations: int = PBKDF
     clean_username = username.strip() if isinstance(username, str) else ""
     if not clean_username:
         raise ValueError("L'identifiant ne peut pas être vide.")
+    validate_password_strength(password)
     record = hash_password(password, iterations=iterations)
     record["username"] = clean_username
     return {"users": [record]}
@@ -178,8 +187,7 @@ def _register_success() -> None:
 
 
 def logout() -> None:
-    st.session_state.pop(SESSION_AUTH_KEY, None)
-    st.session_state.pop(SESSION_FAILURES_KEY, None)
+    st.session_state.clear()
     st.rerun()
 
 

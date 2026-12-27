@@ -36,7 +36,7 @@ python scripts/create_user.py
 
 Le script demande :
 - l'identifiant,
-- le mot de passe (saisie cachée),
+- le mot de passe (saisie cachée, minimum 12 caractères),
 - la confirmation du mot de passe (saisie cachée).
 
 Il ne faut jamais passer le mot de passe en argument de ligne de commande.
@@ -67,5 +67,8 @@ de l'utilisateur connecté.
 - Pas d'expiration automatique de session.
 - Pas de HTTPS géré par l'application (à prévoir si déploiement réseau).
 - Pas de double authentification (MFA).
-- Le blocage temporaire est en mémoire côté serveur : il limite les essais pendant
-  l'exécution de l'application, mais il est réinitialisé si l'application redémarre.
+- Le blocage temporaire est global et en mémoire côté serveur : après 5 échecs, toute
+  tentative est bloquée pendant 30 secondes (une personne peut donc bloquer temporairement
+  l'administrateur). Le compteur est réinitialisé si l'application redémarre.
+- Le fichier `data_local/auth_users.json` ne doit jamais être partagé, copié dans un cloud
+  ni envoyé. Seul le script `scripts/create_user.py` doit le recréer sur chaque PC.
