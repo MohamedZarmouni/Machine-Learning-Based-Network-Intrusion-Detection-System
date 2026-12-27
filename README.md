@@ -6,11 +6,15 @@ Le modèle n'est jamais réentraîné.
 
 ## Installation
 
+**Prérequis : Python 3.11 ou 3.12 requis** (certaines dépendances fixées, comme pandas 3.x, exigent Python >= 3.11).
+
 ```bash
 python -m venv venv
 source venv/bin/activate        # Windows : venv\Scripts\activate
 pip install -r requirements.txt
 ```
+
+> **Dépannage (Windows)** : si l'installation d'un paquet récent est bloquée par Windows avec un message du type « stratégie de contrôle d'application », ne pas contourner le blocage : signaler le problème à l'équipe (en indiquant le paquet et le message exact).
 
 ## Lancement
 
