@@ -70,8 +70,11 @@ py -3.11 -m venv $env:TEMP\opencode\nids-pbi26-clean
 ```
 
 - Résultat : `152 passed, 1 skipped` (installation + tests OK).
-- Prérequis vérifiés (`Requires-Python` des paquets fixés) : `pandas`/`numpy`/`streamlit`/`scikit-learn`/`pillow` exigent Python >= 3.11 ; `huggingface_hub`/`plotly`/`pytest` >= 3.10. **Python 3.11 ou 3.12 requis** pour ce projet (pandas 3.x impose >= 3.11).
-- Limite : Python 3.12 n'était pas installé sur ce PC au moment du test (seuls Python 3.11 et 3.14 détectés via le lanceur `py`) ; une validation Python 3.12 reste à faire sur un PC équipe disposant de Python 3.12.
+- Prérequis vérifiés (`Requires-Python` des paquets fixés) : `pandas`/`numpy`/`streamlit`/`scikit-learn`/`pillow` exigent Python >= 3.11 ; `huggingface_hub`/`plotly`/`pytest` >= 3.10.
+- Python 3.11 : validé (installation et tests).
+- Python 3.13 : validé par [oumaima] (3.13.3, installation et tests : 153 passed, 1 skipped).
+- Autres versions : non testées. En cas d'échec de pip install -r requirements.txt, installer Python 3.11 et créer l'environnement avec : py -3.11 -m venv .venv
+- Validation Python 3.13.3 : environnement temporaire propre, pip install -r requirements.txt OK, pytest : 153 passed, 1 skipped (testé par [prénom]).
 - Dépannage Windows : si l'installation d'un paquet récent est bloquée (message « stratégie de contrôle d'application »), ne pas contourner le blocage et signaler le problème à l'équipe (paquet + message exact).
 
 ## 3) `pip-audit`
@@ -141,4 +144,4 @@ L\u00e9gende : **OK** = comportement observ\u00e9 conforme / protection en place
 - Blocage anti-bruteforce global en m\u00e9moire serveur : apr\u00e8s 5 \u00e9checs, blocage temporaire de 30 s ; compteur r\u00e9initialis\u00e9 au red\u00e9marrage de l'application.
 - Le fichier `data_local/auth_users.json` ne doit jamais \u00eatre partag\u00e9, copi\u00e9 dans un cloud ni envoy\u00e9 ; utiliser `scripts/create_user.py` sur chaque PC.
 - `pip-audit` (2026-12-27) : vuln\u00e9rabilit\u00e9 `CVE-2026-137940` signal\u00e9e sur `pillow 13.0.0` (transitif via Streamlit), sans correctif indiqu\u00e9 par la sortie au moment du contr\u00f4le ; risque accept\u00e9 temporairement.
-- Validation d\u00e9pendances r\u00e9alis\u00e9e en Python 3.11 (venv neuf). Validation Python 3.12 non ex\u00e9cut\u00e9e sur ce PC (Python 3.12 non d\u00e9tect\u00e9).
+- Validation dépendances : Python 3.11 validé (venv neuf, installation + tests). Python 3.13.3 validé par [prénom] (environnement temporaire propre, installation + tests : 153 passed, 1 skipped).
