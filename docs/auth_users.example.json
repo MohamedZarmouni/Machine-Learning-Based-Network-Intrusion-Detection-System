@@ -1,0 +1,11 @@
+﻿{
+  "users": [
+    {
+      "username": "admin",
+      "salt_hex": "<SEL_HEXALEATOIRE_16_OCTETS_MINIMUM>",
+      "hash_hex": "<HASH_PBKDF2_HMAC_SHA256_HEX>",
+      "iterations": 600000,
+      "algorithm": "pbkdf2_sha256"
+    }
+  ]
+}

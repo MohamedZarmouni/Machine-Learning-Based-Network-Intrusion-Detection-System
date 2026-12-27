@@ -1,5 +1,6 @@
 import streamlit as st
 
+from machine_learning.auth import logout, require_login
 from ui.common import (
     SIDEBAR_COLLAPSED_KEY,
     inject_css,
@@ -9,6 +10,7 @@ from ui.common import (
 )
 
 st.set_page_config(page_title="ML-NIDS", layout="wide")
+require_login()
 
 detection = st.Page("views/detection.py", title="Détection", icon=":material/shield:")
 historique = st.Page("views/historique.py", title="Historique", icon=":material/history:")
@@ -34,5 +36,7 @@ with st.sidebar:
         ]
     )
     sidebar_footer()
+    if st.button("Déconnexion", key="logout_button", width="stretch"):
+        logout()
 
 navigation.run()
