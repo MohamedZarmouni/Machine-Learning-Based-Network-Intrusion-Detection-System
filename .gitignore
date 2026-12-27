@@ -23,6 +23,9 @@ catboost_info/
 # Journal des detections (PBI-12)
 journal_detections.csv
 
+# Authentification locale (PBI-24) - fichier d'utilisateurs hors depot
+data_local/auth_users.json
+
 # PBI-37 : trafic reel et resultats locaux (jamais versionnes)
 data_local/
 *.pcap
