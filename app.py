@@ -18,7 +18,7 @@ dashboard = st.Page("views/dashboard.py", title="Tableau de bord", icon=":materi
 a_propos = st.Page("views/a_propos.py", title="À propos", icon=":material/info:")
 
 navigation = st.navigation(
-    [detection, historique, dashboard, a_propos],
+    [dashboard, detection, historique, a_propos],
     position="hidden",
 )
 
@@ -29,9 +29,9 @@ with st.sidebar:
     sidebar_header(sidebar_collapsed)
     sidebar_nav(
         [
+            ("Tableau de bord", ":material/dashboard:", dashboard),
             ("Détection", ":material/shield:", detection),
             ("Historique", ":material/history:", historique),
-            ("Tableau de bord", ":material/dashboard:", dashboard),
             ("À propos", ":material/info:", a_propos),
         ]
     )

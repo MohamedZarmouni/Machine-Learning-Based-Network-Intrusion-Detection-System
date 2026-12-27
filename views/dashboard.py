@@ -3,7 +3,6 @@ import pandas as pd
 import streamlit as st
 
 from machine_learning.dashboard_data import (
-    cellules_confusion,
     charger_journal,
     charger_matrice_confusion,
     charger_metriques,
@@ -172,141 +171,6 @@ def _section_heading(titre: str) -> None:
     st.markdown(f'<div class="section-title">{titre}</div>', unsafe_allow_html=True)
 
 
-def _chart_metriques(metrics: dict) -> alt.Chart:
-    libelles = {
-        "accuracy": "Accuracy",
-        "precision": "Précision",
-        "recall": "Rappel",
-        "f1_score": "F1-score",
-    }
-    data = pd.DataFrame(
-        [
-            {"metrique": libelle, "valeur": float(metrics[key]) * 100 if metrics.get(key) is not None else None}
-            for key, libelle in libelles.items()
-            if metrics.get(key) is not None
-        ]
-    )
-    data["texte"] = data["valeur"].map(lambda v: _fmt_pct(v))
-    barres = alt.Chart(data).encode(
-        y=alt.Y("metrique:N", sort=list(libelles.values()), title=None, axis=alt.Axis(labelFontSize=11)),
-        x=alt.X(
-            "valeur:Q",
-            title="Score (%)",
-            scale=alt.Scale(domain=[0, 100]),
-            axis=alt.Axis(format=".0f", tickCount=5),
-        ),
-        tooltip=[alt.Tooltip("metrique:N", title="Métrique"), alt.Tooltip("valeur:Q", title="Score (%)", format=".2f")],
-    ).mark_bar(color=THEME["primary"], cornerRadiusEnd=4, height=24)
-    etiquettes = barres.mark_text(align="left", baseline="middle", dx=6, color=THEME["text"]).encode(
-        text="texte:N", color=alt.value(THEME["text"])
-    )
-    return _style_chart(barres + etiquettes, 200)
-
-
-def _chart_confusion(matrice: dict) -> alt.Chart:
-    cellules = cellules_confusion(matrice)
-    cellules["valeur_txt"] = cellules["valeur"].map(_fmt_nombre)
-    cellules["pct_txt"] = cellules["pct_reel"].map(lambda v: _fmt_pct(v) if v is not None else "—")
-    ordre_reel = ["Réel Benign", "Réel Malicious"]
-    ordre_pred = ["Prédit Benign", "Prédit Malicious"]
-
-    base = alt.Chart(cellules).encode(
-        x=alt.X("pred:N", sort=ordre_pred, title="Prédiction du modèle", axis=alt.Axis(labelFontSize=11)),
-        y=alt.Y("reel:N", sort=ordre_reel, title="Réalité", axis=alt.Axis(labelFontSize=11)),
-        tooltip=[
-            alt.Tooltip("reel:N", title="Réalité"),
-            alt.Tooltip("pred:N", title="Prédiction"),
-            alt.Tooltip("type:N", title="Catégorie"),
-            alt.Tooltip("valeur:Q", title="Flux", format=","),
-            alt.Tooltip("pct_reel:Q", title="% de la classe réelle", format=".2f"),
-        ],
-    )
-    cases = base.mark_rect(stroke=THEME["border"], strokeWidth=2, height=92).encode(
-        color=alt.Color(
-            "type:N",
-            sort=["Correct", "Faux positif", "Faux négatif"],
-            scale=alt.Scale(
-                domain=["Correct", "Faux positif", "Faux négatif"],
-                range=["#1C4C8C", THEME["warning"], THEME["danger"]],
-            ),
-            legend=alt.Legend(orient="bottom", title=None, labelColor=THEME["muted"], labelFontSize=10),
-        ),
-        opacity=alt.Opacity(
-            "valeur:Q",
-            scale=alt.Scale(
-                type="sqrt",
-                domain=[0, max(int(cellules["valeur"].max()), 1)],
-                range=[0.45, 0.9],
-            ),
-        ),
-    )
-    textes = base.mark_text(fontSize=20, fontWeight="bold", color=THEME["text"]).encode(text="valeur_txt:N")
-    pourcentages = base.mark_text(fontSize=10, color="#D8E4F5", dy=19).encode(text="pct_txt:N")
-    return _style_chart(cases + textes + pourcentages, 250)
-
-
-def _chart_erreurs(erreurs: dict) -> alt.Chart:
-    data = pd.DataFrame(
-        [
-            {"erreur": "Faux négatifs", "taux": erreurs["fn_rate"], "compte": erreurs["fn"], "couleur": THEME["danger"]},
-            {"erreur": "Faux positifs", "taux": erreurs["fp_rate"], "compte": erreurs["fp"], "couleur": THEME["warning"]},
-        ]
-    ).dropna(subset=["taux"])
-    if data.empty:
-        return None
-    data["etiquette"] = data.apply(lambda r: f"{_fmt_nombre(r['compte'])} ({_fmt_pct(r['taux'])})", axis=1)
-    max_taux = max(float(data["taux"].max()), 0.1)
-    barres = alt.Chart(data).encode(
-        y=alt.Y("erreur:N", sort=["Faux négatifs", "Faux positifs"], title=None, axis=alt.Axis(labelFontSize=11)),
-        x=alt.X(
-            "taux:Q",
-            title="Taux sur la classe réelle (%)",
-            scale=alt.Scale(domain=[0, max_taux * 1.55]),
-            axis=alt.Axis(format=".2f", tickCount=4),
-        ),
-        color=alt.Color("erreur:N", scale=alt.Scale(domain=["Faux négatifs", "Faux positifs"], range=[THEME["danger"], THEME["warning"]]), legend=None),
-        tooltip=[
-            alt.Tooltip("erreur:N", title="Erreur"),
-            alt.Tooltip("compte:Q", title="Flux", format=","),
-            alt.Tooltip("taux:Q", title="Taux (%)", format=".2f"),
-        ],
-    ).mark_bar(cornerRadiusEnd=4, height=28)
-    etiquettes = barres.mark_text(align="left", baseline="middle", dx=6, color=THEME["text"]).encode(text="etiquette:N")
-    return _style_chart(barres + etiquettes, 135)
-
-
-def _chart_repartition(matrice: dict) -> alt.Chart | None:
-    data = pd.DataFrame(
-        [
-            {"classe": "Bénins", "flux": matrice["vrais_benign"]},
-            {"classe": "Malveillants", "flux": matrice["vrais_malicious"]},
-        ]
-    )
-    total = data["flux"].sum()
-    if total <= 0:
-        return None
-    data["part"] = data["flux"] / total * 100
-    data["legende"] = data.apply(
-        lambda r: f"{r['classe']} · {_fmt_pct(r['part'])}", axis=1
-    )
-
-    anneau = alt.Chart(data).mark_arc(innerRadius=52, outerRadius=86).encode(
-        theta=alt.Theta("part:Q", stack=True),
-        color=alt.Color(
-            "legende:N",
-            sort=list(data["legende"]),
-            scale=alt.Scale(range=[THEME["success"], THEME["danger"]]),
-            legend=alt.Legend(orient="bottom", title=None, labelColor=THEME["muted"], labelFontSize=10),
-        ),
-        tooltip=[
-            alt.Tooltip("classe:N", title="Classe"),
-            alt.Tooltip("flux:Q", title="Flux", format=","),
-            alt.Tooltip("part:Q", title="Part (%)", format=".2f"),
-        ],
-    )
-    return _style_chart(anneau.properties(width=220), 220)
-
-
 def _charger_donnees():
     journal, erreur = charger_journal()
     if erreur:
@@ -350,11 +214,6 @@ def _render_evolution(evolution: pd.DataFrame) -> None:
             _empty("Aucune analyse valide à afficher pour l'évolution.")
             return
         st.altair_chart(_chart_evolution(evolution), width="stretch")
-        total = len(evolution)
-        shown = min(total, 15)
-        st.caption(
-            f"{shown} dernières analyses valides sur {total} · toutes les analyses restent dans le journal."
-        )
 
 
 def _render_top5(recentes: pd.DataFrame) -> None:
@@ -367,7 +226,43 @@ def _render_top5(recentes: pd.DataFrame) -> None:
             _empty("Aucune analyse valide disponible pour le classement.")
             return
         st.altair_chart(_chart_top5(top), width="stretch")
-        st.caption("Tri par taux malveillant (dernière analyse par fichier).")
+
+
+CSS_FIABILITE = """
+<style>
+.cm { width: 100%; border-collapse: separate; border-spacing: 6px; table-layout: fixed; }
+.cm th, .cm td { border: none !important; text-align: center; padding: 14px 6px; }
+.cm th { color: #9AA7BD; font-size: 0.8rem; font-weight: 600; }
+.cm td { border-radius: 10px; }
+.cm b { display: block; font-size: 1.5rem; color: #E6EDF7; }
+.cm span { font-size: 0.8rem; color: #C9D5E5; }
+.cm .ok { background: rgba(47, 107, 255, 0.28); }
+.cm .fp { background: rgba(224, 165, 38, 0.28); }
+.cm .fn { background: rgba(214, 69, 69, 0.32); }
+</style>
+"""
+
+
+def _espace(hauteur: int = 16) -> None:
+    st.markdown(f"<div style='height:{hauteur}px'></div>", unsafe_allow_html=True)
+
+
+def _case(classe: str, valeur: int, total: int) -> str:
+    taux = valeur / total * 100 if total else None
+    return f'<td class="{classe}"><b>{_fmt_nombre(valeur)}</b><span>{_fmt_pct(taux)}</span></td>'
+
+
+def _render_matrice(matrice: dict) -> None:
+    benins, malveillants = matrice["vrais_benign"], matrice["vrais_malicious"]
+    st.markdown(
+        CSS_FIABILITE
+        + '<table class="cm">'
+        + "<tr><th></th><th>Prédit bénin</th><th>Prédit malveillant</th></tr>"
+        + f"<tr><th>Réel bénin</th>{_case('ok', matrice['tn'], benins)}{_case('fp', matrice['fp'], benins)}</tr>"
+        + f"<tr><th>Réel malveillant</th>{_case('fn', matrice['fn'], malveillants)}{_case('ok', matrice['tp'], malveillants)}</tr>"
+        + "</table>",
+        unsafe_allow_html=True,
+    )
 
 
 def _render_model_reliability() -> None:
@@ -383,67 +278,34 @@ def _render_model_reliability() -> None:
             _empty("Aucun rapport d'évaluation disponible (métriques/matrice).")
             return
 
-        dataset = "—"
-        sample_size = None
-        limitation = None
         if metriques:
-            metrics = metriques.get("metrics") or {}
-            dataset = str(metriques.get("dataset", "—"))
-            sample_size = metriques.get("sample_size")
-            limitation = metriques.get("limitations")
-            st.warning(
-                "Évaluation sur un seul fichier du dataset CIC-IDS-2017 (scénario DDoS) : "
-                "ces résultats ne représentent pas une performance générale.",
-                icon="⚠️",
+            scores = metriques.get("metrics") or {}
+            libelles = [("accuracy", "Accuracy"), ("precision", "Précision"),
+                        ("recall", "Rappel"), ("f1_score", "F1-score")]
+            for colonne, (cle, libelle) in zip(st.columns(4, gap="medium"), libelles):
+                with colonne:
+                    valeur = scores.get(cle)
+                    _metric_card(libelle, _fmt_pct(None if valeur is None else valeur * 100))
+
+        if matrice:
+            _espace(24)
+            erreurs = taux_erreurs_confusion(matrice)
+            gauche, droite = st.columns([3, 2], gap="large")
+            with gauche:
+                _section_heading("Matrice de confusion")
+                _render_matrice(matrice)
+            with droite:
+                _section_heading("Erreurs à surveiller")
+                _metric_card("Faux négatifs (attaques non détectées)",
+                             f"{_fmt_nombre(erreurs['fn'])} · {_fmt_pct(erreurs['fn_rate'])}")
+                _espace()
+                _metric_card("Faux positifs (trafic normal signalé)",
+                             f"{_fmt_nombre(erreurs['fp'])} · {_fmt_pct(erreurs['fp_rate'])}")
+            st.caption(
+                f"Échantillon : {_fmt_nombre(matrice['total'])} flux "
+                f"({_fmt_nombre(matrice['vrais_benign'])} bénins, "
+                f"{_fmt_nombre(matrice['vrais_malicious'])} malveillants)."
             )
-
-        # 1re ligne : scores du modèle et matrice de confusion
-        c1, c2 = st.columns(2, gap="large")
-        with c1:
-            _section_heading("Scores du modèle")
-            if metriques:
-                st.altair_chart(_chart_metriques(metrics), width="stretch")
-            else:
-                _empty("Aucune métrique disponible.")
-        with c2:
-            _section_heading("Matrice de confusion")
-            if matrice:
-                st.altair_chart(_chart_confusion(matrice), width="stretch")
-                st.caption("Lignes : réalité · colonnes : prédiction · % sur la classe réelle.")
-            else:
-                _empty("Aucune matrice disponible.")
-
-        st.markdown('<div class="section-gap"></div>', unsafe_allow_html=True)
-
-        # 2e ligne : erreurs à surveiller et répartition de l'échantillon
-        c3, c4 = st.columns(2, gap="large")
-        with c3:
-            _section_heading("Erreurs à surveiller")
-            if matrice:
-                chart_erreurs = _chart_erreurs(taux_erreurs_confusion(matrice))
-                if chart_erreurs is not None:
-                    st.altair_chart(chart_erreurs, width="stretch")
-                st.caption("FN / (FN + TP) · FP / (FP + TN)")
-            else:
-                _empty("Aucune matrice disponible.")
-        with c4:
-            _section_heading("Répartition de l'échantillon")
-            if matrice:
-                chart_repartition = _chart_repartition(matrice)
-                if chart_repartition is not None:
-                    st.altair_chart(chart_repartition, width="stretch")
-            else:
-                _empty("Aucune matrice disponible.")
-
-        legend_parts = []
-        if metriques:
-            legend_parts.append(f"Dataset : {dataset}")
-            if sample_size is not None:
-                legend_parts.append(f"échantillon : {_fmt_nombre(sample_size)} flux")
-        if limitation:
-            legend_parts.append(f"Limite rapport : {limitation}")
-        if legend_parts:
-            st.caption(" · ".join(legend_parts))
 
 
 page_head(

@@ -63,6 +63,22 @@ def inject_css(collapsed=False, active_href=""):
             position: relative;
         }
         section[data-testid="stSidebar"] a[data-testid="stPageLink-NavLink"] > span:last-child { display: none; }
+        section[data-testid="stSidebar"] .st-key-logout_button button { padding: 8px 0; min-width: 0; }
+        section[data-testid="stSidebar"] .st-key-logout_button button p { font-size: 0; }
+        section[data-testid="stSidebar"] .st-key-logout_button button p::after { content: "\\23FB"; font-size: 1.1rem; }
+        /* Boutons carrés et centrés quand la sidebar est réduite */
+        html body section[data-testid="stSidebar"] a[data-testid="stPageLink-NavLink"][href],
+        html body section[data-testid="stSidebar"] .st-key-logout_button button {
+            box-sizing: border-box;
+            width: 44px !important;
+            height: 44px !important;
+            min-height: 44px;
+            padding: 0 !important;
+            position: relative;
+            left: 50%;
+            transform: translateX(-50%);
+            box-shadow: none !important;
+        }
         """
 
     css = """
@@ -366,6 +382,30 @@ def inject_css(collapsed=False, active_href=""):
             border: 1px solid #1E2A44;
             border-radius: 8px;
         }
+
+        /* Espacement compact */
+        section[data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: 6px; }
+
+        /* Lien actif : fond simple + barre bleue */
+        section[data-testid="stSidebar"] __ACTIVE_SELECTOR__ {
+            background: #16233D !important;
+            border-color: transparent !important;
+            box-shadow: inset 3px 0 0 #2F6BFF !important;
+        }
+
+        /* Déconnexion : rouge au survol */
+        section[data-testid="stSidebar"] .st-key-logout_button button {
+            background: transparent;
+            border: 1px solid #1E2A44;
+            color: #9AA7BD;
+        }
+        section[data-testid="stSidebar"] .st-key-logout_button button:hover {
+            border-color: #D64545;
+            color: #D64545;
+        }
+
+        /* Logo aligné avec le titre de la page */
+        section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] { padding-top: 28px; }
         </style>
         """.replace("__SB_WIDTH__", str(largeur)).replace("__SIDEBAR_COLLAPSED_RULES__", regles_reduites).replace("__ACTIVE_SELECTOR__", selecteur_actif)
     st.markdown(css, unsafe_allow_html=True)
@@ -420,14 +460,7 @@ def sidebar_footer():
     st.markdown(
         f"""
         <div class="nids-footer">
-            <div class="nids-status-row">
-                <span class="nids-status-dot"></span>
-                <span class="nids-status-copy">
-                    <span class="nids-status-label">System Status</span>
-                    <span class="nids-status-value">All systems operational</span>
-                </span>
-            </div>
-            <span class="nids-version">v{APP_VERSION}</span>
+            <span class="nids-version" style="padding-left:0;">v{APP_VERSION}</span>
         </div>
         """,
         unsafe_allow_html=True,

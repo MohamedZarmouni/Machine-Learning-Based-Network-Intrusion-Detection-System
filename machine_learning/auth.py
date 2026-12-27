@@ -205,14 +205,59 @@ def _render_setup_message() -> None:
     )
 
 
+LOGIN_STYLE = """
+<style>
+header[data-testid="stHeader"] { display: none; }
+[data-testid="stMain"] { display: flex; flex-direction: column; min-height: 100vh; }
+[data-testid="stApp"] {
+    background:
+        radial-gradient(600px 400px at 50% 20%, #1A2A5C 0%, transparent 70%),
+        linear-gradient(#ffffff08 1px, transparent 1px) 0 0 / 40px 40px,
+        linear-gradient(90deg, #ffffff08 1px, transparent 1px) 0 0 / 40px 40px,
+        #0B1220;
+}
+[data-testid="stMainBlockContainer"] {
+    box-sizing: border-box; width: calc(100% - 2rem); max-width: 420px;
+    margin: auto; padding: 36px;
+    background: #111A2BEE; border: 1px solid #2A3857; border-radius: 20px;
+    box-shadow: 0 20px 60px #2F6BFF26;
+}
+.login-head { text-align: center; margin-bottom: 10px; }
+.login-logo {
+    width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 14px;
+    background: linear-gradient(135deg, #2F6BFF, #7A4DFF);
+    display: flex; align-items: center; justify-content: center; color: #FFFFFF;
+}
+.login-title { color: #E6EDF7; font-size: 1.75rem; font-weight: 700; }
+.login-sub { color: #9AA7BD; font-size: 0.9rem; margin-top: 4px; }
+.login-note { color: #9AA7BD; font-size: 0.75rem; text-align: center; margin-top: 6px; }
+[data-testid="stForm"] { border: none; padding: 0; }
+[data-testid="stFormSubmitButton"] button {
+    margin-top: 10px; min-height: 46px; border: none; border-radius: 10px; font-weight: 700;
+    background: linear-gradient(90deg, #2F6BFF, #7A4DFF);
+}
+</style>
+<div class="login-head">
+    <div class="login-logo">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <path d="m9 12 2 2 4-4"></path>
+        </svg>
+    </div>
+    <div class="login-title">Connexion</div>
+    <div class="login-sub">NIDS · Détection d'intrusions réseau</div>
+</div>
+"""
+
+
 def require_login() -> str:
     """Affiche la connexion et stoppe l'application tant que l'utilisateur n'est pas authentifié."""
     current_user = st.session_state.get(SESSION_AUTH_KEY)
     if isinstance(current_user, str) and current_user:
         return current_user
 
-    st.title("Connexion")
-    st.caption("Accès réservé aux personnes autorisées.")
+    st.markdown(LOGIN_STYLE, unsafe_allow_html=True)
 
     try:
         store = load_user_store()
@@ -221,9 +266,10 @@ def require_login() -> str:
         st.stop()
 
     with st.form("login_form", clear_on_submit=False):
-        username = st.text_input("Identifiant")
-        password = st.text_input("Mot de passe", type="password")
-        submitted = st.form_submit_button("Se connecter")
+        username = st.text_input("Identifiant", placeholder="Votre identifiant")
+        password = st.text_input("Mot de passe", type="password", placeholder="Votre mot de passe")
+        submitted = st.form_submit_button("Se connecter", type="primary", width="stretch")
+        st.markdown('<div class="login-note">Accès réservé aux personnes autorisées.</div>', unsafe_allow_html=True)
 
     if submitted:
         if _is_blocked():
