@@ -1,5 +1,7 @@
 # ML-NIDS : Machine Learning-Based Network Intrusion Detection System
 
+![Tests](https://github.com/MohamedZarmouni/Machine-Learning-Based-Network-Intrusion-Detection-System/actions/workflows/tests.yml/badge.svg)
+
 Détection d'intrusions réseau par classification binaire (Benign / Malicious)
 avec le modèle pré-entraîné NIDS-CatBoost (Hugging Face : pop123ux/pcap-ml-traffic-classifier).
 Le modèle n'est jamais réentraîné.
