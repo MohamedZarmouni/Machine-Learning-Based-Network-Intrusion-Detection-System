@@ -13,12 +13,13 @@ st.set_page_config(page_title="ML-NIDS", layout="wide")
 require_login()
 
 detection = st.Page("views/detection.py", title="Détection", icon=":material/shield:")
+surveillance = st.Page("views/surveillance.py", title="Surveillance en direct", icon=":material/sensors:")
 historique = st.Page("views/historique.py", title="Historique", icon=":material/history:")
 dashboard = st.Page("views/dashboard.py", title="Tableau de bord", icon=":material/dashboard:")
 a_propos = st.Page("views/a_propos.py", title="À propos", icon=":material/info:")
 
 navigation = st.navigation(
-    [detection, historique, dashboard, a_propos],
+    [detection, surveillance, historique, dashboard, a_propos],
     position="hidden",
 )
 
@@ -30,6 +31,7 @@ with st.sidebar:
     sidebar_nav(
         [
             ("Détection", ":material/shield:", detection),
+            ("Surveillance en direct", ":material/sensors:", surveillance),
             ("Historique", ":material/history:", historique),
             ("Tableau de bord", ":material/dashboard:", dashboard),
             ("À propos", ":material/info:", a_propos),

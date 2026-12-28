@@ -5,6 +5,7 @@ from html import escape
 import streamlit as st
 
 from machine_learning.detector import IntrusionDetector
+from machine_learning.live_monitoring import LiveMonitoringService
 
 REPORT_KEY = "report"
 DETECTION_VIEW_KEY = "detection_view"
@@ -24,6 +25,11 @@ SIDEBAR_WIDTH_COLLAPSED = 76
 def get_detector():
     # NIDS_MODEL_PATH (optionnel) : chemin d'un modèle .cbm local
     return IntrusionDetector(model_path=os.environ.get("NIDS_MODEL_PATH"))
+
+
+@st.cache_resource(show_spinner="Initialisation de la surveillance...")
+def get_monitoring_service():
+    return LiveMonitoringService(get_detector())
 
 
 def inject_css(collapsed=False, active_href=""):

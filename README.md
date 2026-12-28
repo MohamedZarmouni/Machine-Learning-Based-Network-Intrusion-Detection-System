@@ -34,10 +34,41 @@ Au premier lancement, le modèle est téléchargé depuis Hugging Face (puis mis
 
 Le modèle ne lit pas les fichiers PCAP : ils doivent d'abord être convertis en CSV avec CICFlowMeter.
 
+## Surveillance en direct
+
+La page **Surveillance en direct** capture le trafic local via le binaire
+système `dumpcap` lancé en sous-processus (mode non promiscuitaire, interface
+sélectionnée uniquement), construit les caractéristiques CICFlowMeter en Python
+puis classe les flux avec le même modèle CatBoost. L'application s'exécute en
+utilisateur normal : elle ne demande jamais `sudo`, n'ajoute aucune capacité à
+Python ou au virtualenv et ne conserve aucune charge utile applicative.
+
+`dumpcap` doit être installé et configuré par l'administrateur système
+(capacités `cap_net_admin,cap_net_raw=eip` et groupe `wireshark`). Vérification
+et lancement en utilisateur normal :
+
+```bash
+getcap /usr/bin/dumpcap     # attendu : cap_net_admin,cap_net_raw=eip
+id -nG | tr ' ' '\n' | grep -x wireshark
+streamlit run app.py
+```
+
+Voir `docs/surveillance_directe.md` pour l'installation administrateur, le
+pipeline, les conventions de compatibilité, les limites et les commandes de
+vérification.
+
 ## Structure
 
 - `app.py` : interface Streamlit
 - `machine_learning/detector.py` : chargement du modèle, validation des colonnes, prédiction
+- `machine_learning/live_capture.py` : service de capture réseau locale
+- `machine_learning/dumpcap_capture.py` : backend `dumpcap` non privilégié
+- `machine_learning/flow_generator.py` : génération de flux à partir des métadonnées de paquets
+- `machine_learning/live_features.py` : extraction CICFlowMeter compatible
+- `machine_learning/live_detection.py` : prédiction des flux en direct
+- `machine_learning/live_monitoring.py` : orchestration de la surveillance
+- `views/surveillance.py` : page Streamlit de surveillance en direct
+- `docs/surveillance_directe.md` : documentation de la surveillance en direct
 - `datasets/` : CSV de test
 
 

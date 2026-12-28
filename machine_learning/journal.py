@@ -27,9 +27,20 @@ def enregistrer_detection(nom_fichier, resultats, chemin=JOURNAL_PAR_DEFAUT):
     Crée le fichier (avec son en-tête) au premier appel.
     `resultats` est le tableau renvoyé par IntrusionDetector.predict (colonne "label").
     """
-    chemin = Path(chemin)
     total = len(resultats)
     malicious = int((resultats["label"] == 1).sum())
+    return enregistrer_detection_compteurs(nom_fichier, total, malicious, chemin=chemin)
+
+
+def enregistrer_detection_compteurs(
+    nom_fichier, flux_analyses, flux_malicious, chemin=JOURNAL_PAR_DEFAUT
+):
+    """Ajoute une ligne à partir de compteurs, sans construire de tableau en mémoire."""
+    total = int(flux_analyses)
+    malicious = int(flux_malicious)
+    if total < 0 or malicious < 0 or malicious > total:
+        raise ValueError("Compteurs de détection invalides.")
+    chemin = Path(chemin)
     ligne = {
         "date": datetime.now().isoformat(timespec="seconds"),
         "fichier": _safe_csv_text(nom_fichier),

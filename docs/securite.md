@@ -145,3 +145,23 @@ Légende : **OK** = comportement observé conforme / protection en place. **Limi
 - Le fichier `data_local/auth_users.json` ne doit jamais être partagé, copié dans un cloud ni envoyé ; utiliser `scripts/create_user.py` sur chaque PC.
 - `pip-audit` (2026-12-27) : vulnérabilité `CVE-2026-137940` signalée sur `pillow 13.0.0` (transitif via Streamlit), sans correctif indiqué par la sortie au moment du contrôle ; risque accepté temporairement.
 - Validation dépendances : Python 3.11 validé (venv neuf, installation + tests). Python 3.13.3 validé par Oumaima (environnement temporaire propre, installation + tests : 153 passed, 1 skipped).
+
+## 6) Surveillance en direct (Phases 2.5 à 8)
+
+| Contrôle | Mise en œuvre | Preuve |
+|---|---|---|
+| Aucune élévation de privilèges automatique | La capture échoue proprement si les droits réseau manquent ; aucun appel `sudo` ; `dumpcap` est configuré par l'administrateur | `machine_learning/live_capture.py`, `machine_learning/dumpcap_capture.py`, `tests/test_live_monitoring.py`, `tests/test_dumpcap_capture.py` |
+| Aucune modification d'interface | `dumpcap` est lancé avec `-p` (non promiscuité) sur l'interface sélectionnée uniquement ; aucune commande système de configuration | `machine_learning/dumpcap_capture.py`, `tests/test_dumpcap_capture.py` |
+| Aucune charge utile conservée | Seules des métadonnées numériques (IP, ports, tailles, drapeaux, fenêtre, horodatage) entrent dans les flux et résultats ; `dumpcap` est limité à `-s 256` | `machine_learning/dumpcap_capture.py`, `machine_learning/live_features.py`, `tests/test_live_features.py`, `tests/test_dumpcap_capture.py` |
+| Bornes mémoire | File de capture 10 000 paquets, 10 000 flux actifs, 1 000 résultats, 1 000 flux émis récents | `machine_learning/live_monitoring.py`, `machine_learning/live_detection.py`, `machine_learning/live_features.py` |
+| Un seul worker | Double démarrage refusé, thread unique, arrêt idempotent | `tests/test_live_monitoring.py` |
+| Journal sûr | Le nom `surveillance:<interface>` passe par la neutralisation de formules existante | `machine_learning/journal.py`, `tests/test_live_monitoring.py` |
+| Accès protégé | La page de surveillance est chargée derrière `require_login()` | `app.py`, `tests/test_auth.py`, `tests/test_securite.py` |
+| Aucun trafic forgé | Le module ne génère ni n'injecte de paquets | revue de code des modules `live_*` et `cicflow_scapy.py` |
+
+Limites : la capture en direct dépend de `dumpcap` installé et configuré par
+l'administrateur système (capacités `cap_net_admin,cap_net_raw=eip` et groupe
+`wireshark`). Streamlit doit être lancé en utilisateur normal, jamais en root.
+Les tests automatisés du backend utilisent des sous-processus simulés ; la
+capture réelle a été vérifiée sur `wlp3s0`. Aucun serveur réseau supplémentaire
+n'est ouvert par les modules de surveillance.
