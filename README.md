@@ -6,9 +6,9 @@ Le modèle n'est jamais réentraîné.
 
 ## Installation
 
--Python 3.11 : validé (installation et tests).
--Python 3.13 : validé par [Oumaima] (3.13.3, installation et tests : 153 passed, 1 skipped).
--Autres versions : non testées. En cas d'échec de pip install -r requirements.txt, installer Python 3.11 et créer l'environnement avec : py -3.11 -m venv .venv
+- Python 3.11 : validé (installation et tests).
+- Python 3.13 : validé par [Oumaima] (3.13.3, installation et tests : 153 passed, 1 skipped).
+- Autres versions : non testées. En cas d'échec de pip install -r requirements.txt, installer Python 3.11 et créer l'environnement avec : py -3.11 -m venv .venv
 
 ```bash
 python -m venv venv
