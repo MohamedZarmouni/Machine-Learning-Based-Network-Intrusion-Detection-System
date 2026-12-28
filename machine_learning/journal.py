@@ -10,6 +10,15 @@ from pathlib import Path
 # À la racine du projet, quel que soit le dossier d'où Streamlit est lancé
 JOURNAL_PAR_DEFAUT = Path(__file__).resolve().parents[1] / "journal_detections.csv"
 COLONNES = ["date", "fichier", "flux_analyses", "flux_malicious", "flux_benign"]
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _safe_csv_text(value):
+    """Neutralise les formules quand le CSV est ouvert dans un tableur."""
+    text = "" if value is None else str(value)
+    if text.startswith(FORMULA_PREFIXES):
+        return "'" + text
+    return text
 
 
 def enregistrer_detection(nom_fichier, resultats, chemin=JOURNAL_PAR_DEFAUT):
@@ -23,7 +32,7 @@ def enregistrer_detection(nom_fichier, resultats, chemin=JOURNAL_PAR_DEFAUT):
     malicious = int((resultats["label"] == 1).sum())
     ligne = {
         "date": datetime.now().isoformat(timespec="seconds"),
-        "fichier": nom_fichier,
+        "fichier": _safe_csv_text(nom_fichier),
         "flux_analyses": total,
         "flux_malicious": malicious,
         "flux_benign": total - malicious,

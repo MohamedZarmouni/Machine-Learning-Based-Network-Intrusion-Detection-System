@@ -8,9 +8,15 @@ __pycache__/
 *.pyo
 venv/
 .venv/
+.venv*/
 
 # Environment variables
 .env
+.env.*
+.streamlit/secrets.toml
+*.pem
+*.key
+*.p12
 
 # Jupyter
 .ipynb_checkpoints/

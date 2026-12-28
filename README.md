@@ -6,11 +6,17 @@ Le modèle n'est jamais réentraîné.
 
 ## Installation
 
+- Python 3.11 : validé (installation et tests).
+- Python 3.13 : validé par Oumaima (3.13.3, installation et tests : 153 passed, 1 skipped).
+- Autres versions : non testées. En cas d'échec de pip install -r requirements.txt, installer Python 3.11 et créer l'environnement avec : py -3.11 -m venv .venv
+
 ```bash
 python -m venv venv
 source venv/bin/activate        # Windows : venv\Scripts\activate
 pip install -r requirements.txt
 ```
+
+> **Dépannage (Windows)** : si l'installation d'un paquet récent est bloquée par Windows avec un message du type « stratégie de contrôle d'application », ne pas contourner le blocage : signaler le problème à l'équipe (en indiquant le paquet et le message exact).
 
 ## Lancement
 
