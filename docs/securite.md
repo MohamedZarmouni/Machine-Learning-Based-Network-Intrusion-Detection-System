@@ -49,6 +49,7 @@ streamlit==1.69.0
 plotly==7.3.0
 scikit-learn==1.9.1
 pytest==9.2.0
+scapy==2.8.0
 ```
 
 ### Pourquoi ces versions
@@ -56,6 +57,7 @@ pytest==9.2.0
 - Versions alignées sur l'environnement `.venv` du projet déjà validé par les tests (référence locale), puis **revalidées dans un environnement neuf séparé**.
 - Les dépendances listées correspondent aux imports/usages réels du projet (pandas/numpy/catboost/huggingface_hub/streamlit/plotly/scikit-learn/pytest).
 - `scikit-learn` est conservé car des scripts de métriques/évaluation l'utilisent.
+- `scapy` est utilisé uniquement par le backend de compatibilité (non sélectionné par défaut) ; son archive est `py3-none-any` et disponible sous Windows/Linux.
 
 ### Validation en environnement neuf (séparé)
 
@@ -160,8 +162,14 @@ Légende : **OK** = comportement observé conforme / protection en place. **Limi
 | Aucun trafic forgé | Le module ne génère ni n'injecte de paquets | revue de code des modules `live_*` et `cicflow_scapy.py` |
 
 Limites : la capture en direct dépend de `dumpcap` installé et configuré par
-l'administrateur système (capacités `cap_net_admin,cap_net_raw=eip` et groupe
-`wireshark`). Streamlit doit être lancé en utilisateur normal, jamais en root.
-Les tests automatisés du backend utilisent des sous-processus simulés ; la
-capture réelle a été vérifiée sur `wlp3s0`. Aucun serveur réseau supplémentaire
-n'est ouvert par les modules de surveillance.
+l'administrateur système. Sous Linux : paquet `wireshark-common`, capacités
+`cap_net_admin,cap_net_raw=eip` et groupe `wireshark`. Sous Windows :
+Wireshark (`dumpcap.exe`) et Npcap installés par l'administrateur. La
+découverte de l'exécutable ne modifie jamais le `PATH`, n'élève jamais les
+privilèges et n'utilise pas `shell=True` ; elle consulte `DUMPCAP_PATH`, `PATH`
+et les emplacements standard Wireshark sous Windows. Streamlit doit être lancé
+en utilisateur normal, jamais en root/administrateur. Les tests automatisés du
+backend utilisent des sous-processus simulés ; la capture réelle a été vérifiée
+sur `wlp3s0` sous Linux. La capture réelle de paquets sous Windows n'a pas été
+validée sur une machine Windows. Aucun serveur réseau supplémentaire n'est
+ouvert par les modules de surveillance.

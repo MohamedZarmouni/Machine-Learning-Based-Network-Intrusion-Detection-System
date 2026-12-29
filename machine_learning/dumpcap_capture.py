@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import errno
 import ipaddress
+import ntpath
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -22,7 +24,7 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass
-from typing import Any, Callable, Protocol
+from typing import Any, Callable, Mapping, Protocol
 
 if __package__:
     from .live_capture import (
@@ -50,12 +52,22 @@ else:
 __all__ = [
     "CICDumpcapCaptureBackend",
     "DEFAULT_SNAPLEN",
+    "DUMPCAP_PATH_ENV",
     "DumpcapCaptureBackend",
+    "WINDOWS_DUMPCAP_PATHS",
     "decode_frame",
+    "list_interfaces_from_dumpcap_output",
     "map_dumpcap_error",
+    "resolve_dumpcap_executable",
 ]
 
 DEFAULT_EXECUTABLE_NAME = "dumpcap"
+WINDOWS_EXECUTABLE_NAME = "dumpcap.exe"
+DUMPCAP_PATH_ENV = "DUMPCAP_PATH"
+WINDOWS_DUMPCAP_PATHS = (
+    r"C:\Program Files\Wireshark\dumpcap.exe",
+    r"C:\Program Files (x86)\Wireshark\dumpcap.exe",
+)
 DEFAULT_SNAPLEN = 256
 DEFAULT_STARTUP_TIMEOUT = 5.0
 DEFAULT_TERMINATE_TIMEOUT = 1.0
@@ -86,6 +98,20 @@ PERMISSION_ERROR_TOKENS = (
     "cap_net_admin",
     "you don't have permission",
     "you do not have permission",
+    "failed to open adapter",
+)
+
+NPCAP_ERROR_TOKENS = (
+    "npcap",
+    "winpcap",
+    "npf driver",
+    "npf service",
+    "the npf driver isn't running",
+    "no interfaces found",
+    "there are no interfaces on which a capture can be done",
+    "capture driver isn't installed",
+    "could not load wpcap",
+    "wpcap",
 )
 
 INTERFACE_ERROR_TOKENS = (
@@ -482,12 +508,153 @@ def decode_frame(
         return default
 
 
+def _is_windows() -> bool:
+    return os.name == "nt"
+
+
+def _absolute_path(path: str, *, windows: bool) -> str:
+    if windows:
+        return ntpath.abspath(path)
+    return os.path.abspath(path)
+
+
+def _is_valid_executable(path: str, *, windows: bool) -> bool:
+    if not os.path.isfile(path):
+        return False
+    if windows:
+        return True
+    return os.access(path, os.X_OK)
+
+
+def _missing_dumpcap_message(*, windows: bool, detail: str = "") -> str:
+    if windows:
+        base = (
+            "dumpcap.exe est introuvable. Installez Wireshark (qui fournit "
+            "dumpcap.exe) et Npcap, ou définissez la variable DUMPCAP_PATH vers "
+            "dumpcap.exe. Chemins vérifiés : PATH, "
+            + " et ".join(WINDOWS_DUMPCAP_PATHS)
+            + "."
+        )
+    else:
+        base = (
+            "dumpcap est introuvable dans le PATH. Installez-le et faites-le "
+            "configurer par l'administrateur système (paquet wireshark-common, "
+            "capacités cap_net_admin,cap_net_raw=eip et groupe wireshark)."
+        )
+    if detail:
+        base = f"{base} Détail : {detail}"
+    return base
+
+
+def _npcap_unavailable_error(message: str = "") -> CaptureBackendUnavailableError:
+    detail = message.strip()
+    base = (
+        "Npcap (ou WinPcap) est absent ou son pilote de capture n'est pas "
+        "disponible. Installez Npcap avec Wireshark sur Windows, puis redémarrez "
+        "l'application. Aucune élévation de privilèges automatique n'est effectuée."
+    )
+    if detail:
+        base = f"{base} Détail : {detail}"
+    return CaptureBackendUnavailableError(base)
+
+
+def resolve_dumpcap_executable(
+    executable: str | None = None,
+    *,
+    windows: bool | None = None,
+    environ: Mapping[str, str] | None = None,
+    which: Callable[[str], str | None] | None = None,
+    is_valid: Callable[[str], bool] | None = None,
+) -> str:
+    """Résout le chemin absolu de ``dumpcap`` pour Linux ou Windows.
+
+    Un chemin explicitement fourni par l'appelant est conservé tel quel pour
+    compatibilité et injection dans les tests. Sinon, l'ordre est :
+    ``DUMPCAP_PATH``, PATH via ``shutil.which``, puis les emplacements standard
+    Wireshark sous Windows.
+    """
+    if executable:
+        return executable
+
+    is_windows = _is_windows() if windows is None else bool(windows)
+    environment = os.environ if environ is None else environ
+    which_func = shutil.which if which is None else which
+    validator = is_valid or (
+        lambda path: _is_valid_executable(path, windows=is_windows)
+    )
+
+    configured = (environment.get(DUMPCAP_PATH_ENV) or "").strip()
+    if len(configured) >= 2 and configured[0] == configured[-1] == '"':
+        configured = configured[1:-1].strip()
+    if configured:
+        candidate = _absolute_path(configured, windows=is_windows)
+        if validator(candidate):
+            return candidate
+        raise CaptureBackendUnavailableError(
+            f"DUMPCAP_PATH pointe vers un exécutable dumpcap introuvable ou "
+            f"non exécutable : {configured}."
+        )
+
+    path_name = WINDOWS_EXECUTABLE_NAME if is_windows else DEFAULT_EXECUTABLE_NAME
+    found = which_func(path_name)
+    if found:
+        candidate = _absolute_path(found, windows=is_windows)
+        if validator(candidate):
+            return candidate
+
+    if is_windows:
+        for raw_path in WINDOWS_DUMPCAP_PATHS:
+            candidate = _absolute_path(raw_path, windows=True)
+            if validator(candidate):
+                return candidate
+
+    raise CaptureBackendUnavailableError(_missing_dumpcap_message(windows=is_windows))
+
+
+def list_interfaces_from_dumpcap_output(output: str) -> list[InterfaceInfo]:
+    """Analyse la sortie de ``dumpcap -D`` en conservant l'identifiant exact."""
+    interfaces: list[InterfaceInfo] = []
+    seen: set[str] = set()
+    for line in (output or "").splitlines():
+        match = re.match(r"^\s*\d+\.\s+(.+?)\s*$", line)
+        if match is None:
+            continue
+        remainder = match.group(1).strip()
+        if not remainder:
+            continue
+        name = remainder
+        description = ""
+        described = re.match(r"^(.*?)\s+\((.*)\)$", remainder)
+        if described is not None:
+            name = described.group(1).strip()
+            description = described.group(2).strip()
+        if not name or name in seen:
+            continue
+        seen.add(name)
+        is_loopback = (
+            name.casefold() in {"lo", "loopback"}
+            or "loopback" in name.casefold()
+            or "loopback" in description.casefold()
+        )
+        interfaces.append(
+            InterfaceInfo(
+                name=name,
+                description=description,
+                is_loopback=is_loopback,
+                is_up=None,
+                available=True,
+            )
+        )
+    return sorted(interfaces, key=lambda item: (item.name.casefold(), item.name))
+
+
 def _permission_error(message: str) -> CapturePermissionError:
     detail = message.strip()
     base = (
         "Permissions insuffisantes pour capturer les paquets réseau. "
-        "Vérifiez que dumpcap est installé et configuré par l'administrateur "
-        "système (getcap /usr/bin/dumpcap, groupe wireshark)."
+        "Vérifiez que dumpcap est configuré par l'administrateur système "
+        "(Linux : getcap /usr/bin/dumpcap et groupe wireshark ; Windows : Npcap "
+        "installé et droits de capture accordés par l'administrateur)."
     )
     if detail:
         base = f"{base} Détail : {detail}"
@@ -501,6 +668,8 @@ def map_dumpcap_failure(
 ) -> CaptureError:
     detail = (stderr_text or "").strip()
     lowered = detail.lower()
+    if any(token in lowered for token in NPCAP_ERROR_TOKENS):
+        return _npcap_unavailable_error(detail)
     if any(token in lowered for token in INTERFACE_ERROR_TOKENS):
         suffix = f" ({detail})" if detail else ""
         target = f" : {interface}" if interface else ""
@@ -526,20 +695,25 @@ def map_dumpcap_error(
     if isinstance(error, CaptureError):
         if type(error) is not CaptureBackendError or not stderr_text.strip():
             return error
+    if stderr_text and any(
+        token in stderr_text.lower() for token in NPCAP_ERROR_TOKENS
+    ):
+        return _npcap_unavailable_error(stderr_text)
     if isinstance(error, FileNotFoundError):
         return CaptureBackendUnavailableError(
-            "dumpcap est introuvable. Installez-le et faites-le configurer par "
-            "l'administrateur système."
+            _missing_dumpcap_message(windows=_is_windows())
         )
     if isinstance(error, PermissionError):
         return _permission_error(str(error))
     if isinstance(error, OSError):
-        if getattr(error, "errno", None) in (errno.EPERM, errno.EACCES):
+        if getattr(error, "winerror", None) == 5 or getattr(error, "errno", None) in (
+            errno.EPERM,
+            errno.EACCES,
+        ):
             return _permission_error(str(error))
         if getattr(error, "errno", None) == errno.ENOENT:
             return CaptureBackendUnavailableError(
-                "dumpcap est introuvable. Installez-le et faites-le configurer par "
-                "l'administrateur système."
+                _missing_dumpcap_message(windows=_is_windows())
             )
     detail = stderr_text.strip() or str(error).strip() or error.__class__.__name__
     return map_dumpcap_failure(detail, exit_code=exit_code, interface=interface)
@@ -604,18 +778,45 @@ class DumpcapCaptureBackend:
         return self._interface_backend
 
     def list_interfaces(self) -> list[InterfaceInfo]:
-        return self._get_interface_backend().list_interfaces()
+        if self._interface_backend is not None:
+            return self._interface_backend.list_interfaces()
+        return self._list_interfaces_via_dumpcap()
+
+    def _list_interfaces_via_dumpcap(self) -> list[InterfaceInfo]:
+        executable = self._resolve_executable()
+        try:
+            result = subprocess.run(
+                [executable, "-D"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                stdin=subprocess.DEVNULL,
+                timeout=self._startup_timeout,
+                check=False,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+        except Exception as error:
+            raise map_dumpcap_error(error) from error
+        stderr_text = result.stderr or ""
+        if result.returncode != 0:
+            raise map_dumpcap_failure(
+                stderr_text or result.stdout or "", result.returncode
+            )
+        interfaces = list_interfaces_from_dumpcap_output(result.stdout or "")
+        if not interfaces and stderr_text.strip():
+            interfaces = list_interfaces_from_dumpcap_output(stderr_text)
+            if not interfaces:
+                raise map_dumpcap_failure(stderr_text, result.returncode)
+        if not interfaces:
+            raise CaptureBackendUnavailableError(
+                "dumpcap n'a retourné aucune interface réseau. Vérifiez "
+                "l'installation de Wireshark/Npcap et les droits de capture."
+            )
+        return interfaces
 
     def _resolve_executable(self) -> str:
-        if self._executable:
-            return self._executable
-        found = shutil.which(DEFAULT_EXECUTABLE_NAME)
-        if not found:
-            raise CaptureBackendUnavailableError(
-                "dumpcap est introuvable dans le PATH. Installez-le et faites-le "
-                "configurer par l'administrateur système."
-            )
-        return found
+        return resolve_dumpcap_executable(self._executable)
 
     def _build_command(self, executable: str, interface: str) -> list[str]:
         return [

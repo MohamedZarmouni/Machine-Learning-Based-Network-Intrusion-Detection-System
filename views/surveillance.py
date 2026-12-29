@@ -194,9 +194,10 @@ def main():
                     st.rerun()
         st.caption(
             "La capture utilise dumpcap en mode non promiscuitaire sur l'interface sélectionnée. "
-            "dumpcap doit être installé et configuré par l'administrateur système (CAP_NET_RAW). "
+            "dumpcap doit être installé et configuré par l'administrateur système "
+            "(Linux : capacités CAP_NET_RAW et groupe wireshark ; Windows : Wireshark et Npcap). "
             "L'application s'exécute en utilisateur normal, ne demande jamais sudo, ne modifie "
-            "jamais les interfaces et ne conserve pas les charges utiles."
+            "jamais les interfaces ni le PATH et ne conserve pas les charges utiles."
         )
 
     if running:

@@ -43,15 +43,53 @@ puis classe les flux avec le même modèle CatBoost. L'application s'exécute en
 utilisateur normal : elle ne demande jamais `sudo`, n'ajoute aucune capacité à
 Python ou au virtualenv et ne conserve aucune charge utile applicative.
 
-`dumpcap` doit être installé et configuré par l'administrateur système
-(capacités `cap_net_admin,cap_net_raw=eip` et groupe `wireshark`). Vérification
-et lancement en utilisateur normal :
+`dumpcap` doit être installé et configuré par l'administrateur système. La
+découverte de l'exécutable utilise `PATH` (`dumpcap` sur Linux, `dumpcap.exe`
+sur Windows), les emplacements standard Wireshark sous Windows
+(`C:\Program Files\Wireshark\dumpcap.exe` et
+`C:\Program Files (x86)\Wireshark\dumpcap.exe`) et la variable optionnelle
+`DUMPCAP_PATH`. Aucune modification du `PATH` ni des permissions système n'est
+effectuée par l'application.
+
+### Linux (Ubuntu)
+
+Installation et vérification par l'administrateur (`wireshark-common` fournit
+`dumpcap`, capacités `cap_net_admin,cap_net_raw=eip`, groupe `wireshark`) :
 
 ```bash
-getcap /usr/bin/dumpcap     # attendu : cap_net_admin,cap_net_raw=eip
+sudo apt install wireshark-common
+sudo usermod -aG wireshark "$USER"   # puis se déconnecter/reconnecter
+getcap /usr/bin/dumpcap              # attendu : cap_net_admin,cap_net_raw=eip
 id -nG | tr ' ' '\n' | grep -x wireshark
+dumpcap -D                           # liste les interfaces (ex. wlp3s0)
+streamlit run app.py                 # utilisateur normal, jamais sudo
+```
+
+### Windows
+
+1. Installer **Wireshark** (qui fournit `dumpcap.exe`) et **Npcap** (pilote de
+   capture Windows).
+2. Ouvrir une nouvelle invite de commandes (ou PowerShell) puis vérifier :
+
+```powershell
+where.exe dumpcap.exe
+& "C:\Program Files\Wireshark\dumpcap.exe" -D
+```
+
+Si Wireshark est installé dans un autre dossier, définir la variable
+d'environnement `DUMPCAP_PATH` vers le chemin complet de `dumpcap.exe` avant de
+lancer Streamlit :
+
+```powershell
+$env:DUMPCAP_PATH = "D:\Wireshark\dumpcap.exe"
+dumpcap.exe -D
 streamlit run app.py
 ```
+
+L'application sélectionne l'interface avec l'identifiant exact retourné par
+`dumpcap -D` (souvent `\Device\NPF_{...}` sous Windows) et le transmet tel quel
+à `dumpcap.exe -i`. Elle ne demande jamais `sudo`, ne lance pas de script
+d'administration et n'élève pas les privilèges automatiquement.
 
 Voir `docs/surveillance_directe.md` pour l'installation administrateur, le
 pipeline, les conventions de compatibilité, les limites et les commandes de

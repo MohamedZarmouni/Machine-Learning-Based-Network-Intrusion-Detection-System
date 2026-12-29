@@ -14,7 +14,10 @@ from dumpcap_capture import (
     CICDumpcapCaptureBackend,
     DumpcapCaptureBackend,
     decode_frame,
+    list_interfaces_from_dumpcap_output,
     map_dumpcap_error,
+    map_dumpcap_failure,
+    resolve_dumpcap_executable,
 )
 from flow_generator import FlowGenerator
 from live_capture import (
@@ -26,6 +29,7 @@ from live_capture import (
     InterfaceInfo,
     InterfaceNotFoundError,
 )
+from types import SimpleNamespace
 from live_features import CICPacketMetadata
 from live_monitoring import LiveMonitoringService
 
@@ -615,6 +619,8 @@ def test_erreur_permission_remontee_par_dumpcap():
 
 def test_dumpcap_absent_est_detecte(monkeypatch):
     monkeypatch.setattr(dumpcap_capture.shutil, "which", lambda name: None)
+    monkeypatch.delenv(dumpcap_capture.DUMPCAP_PATH_ENV, raising=False)
+    monkeypatch.setattr(dumpcap_capture, "WINDOWS_DUMPCAP_PATHS", ())
     backend = DumpcapCaptureBackend(interface_backend=StubInterfaces(["eth0"]))
     service = CaptureService(backend=backend)
 
@@ -742,3 +748,194 @@ def test_decodage_vlan_et_trames_inconnues():
 def test_surveillance_utilise_le_backend_cic_dumpcap_par_defaut():
     service = LiveMonitoringService(detector=object())
     assert isinstance(service._capture._backend, CICDumpcapCaptureBackend)
+
+
+def test_decouverte_executable_linux_depuis_path():
+    calls = []
+
+    def which(name):
+        calls.append(name)
+        return "/usr/bin/dumpcap" if name == "dumpcap" else None
+
+    resolved = resolve_dumpcap_executable(
+        windows=False,
+        environ={},
+        which=which,
+        is_valid=lambda path: path == "/usr/bin/dumpcap",
+    )
+
+    assert resolved == "/usr/bin/dumpcap"
+    assert calls == ["dumpcap"]
+
+
+def test_decouverte_executable_windows_depuis_path():
+    calls = []
+
+    def which(name):
+        calls.append(name)
+        return r"C:\Tools\Wireshark\dumpcap.exe" if name == "dumpcap.exe" else None
+
+    resolved = resolve_dumpcap_executable(
+        windows=True,
+        environ={},
+        which=which,
+        is_valid=lambda path: path == r"C:\Tools\Wireshark\dumpcap.exe",
+    )
+
+    assert resolved == r"C:\Tools\Wireshark\dumpcap.exe"
+    assert calls == ["dumpcap.exe"]
+
+
+@pytest.mark.parametrize(
+    "standard_path",
+    [
+        r"C:\Program Files\Wireshark\dumpcap.exe",
+        r"C:\Program Files (x86)\Wireshark\dumpcap.exe",
+    ],
+)
+def test_decouverte_executable_windows_chemins_standard(standard_path):
+    resolved = resolve_dumpcap_executable(
+        windows=True,
+        environ={},
+        which=lambda name: None,
+        is_valid=lambda path: path == standard_path,
+    )
+
+    assert resolved == standard_path
+
+
+def test_decouverte_executable_variable_dumpcap_path():
+    custom = r"D:\Outils\Wireshark\dumpcap.exe"
+
+    resolved = resolve_dumpcap_executable(
+        windows=True,
+        environ={"DUMPCAP_PATH": custom},
+        which=lambda name: r"C:\Program Files\Wireshark\dumpcap.exe",
+        is_valid=lambda path: path == custom,
+    )
+
+    assert resolved == custom
+
+    with pytest.raises(CaptureBackendUnavailableError, match="DUMPCAP_PATH"):
+        resolve_dumpcap_executable(
+            windows=True,
+            environ={"DUMPCAP_PATH": r"D:\Absent\dumpcap.exe"},
+            which=lambda name: custom,
+            is_valid=lambda path: path == custom,
+        )
+
+
+@pytest.mark.parametrize("windows", [False, True])
+def test_decouverte_executable_absent(windows):
+    with pytest.raises(CaptureBackendUnavailableError, match="dumpcap") as error:
+        resolve_dumpcap_executable(
+            windows=windows,
+            environ={},
+            which=lambda name: None,
+            is_valid=lambda path: False,
+        )
+    if windows:
+        assert "Wireshark" in str(error.value)
+        assert "Npcap" in str(error.value)
+        assert "DUMPCAP_PATH" in str(error.value)
+
+
+def test_liste_interfaces_windows_depuis_dumpcap_D(monkeypatch):
+    executable = r"C:\Program Files\Wireshark\dumpcap.exe"
+    identifier = r"\Device\NPF_{ABCDEF01-2345-6789-ABCD-EF0123456789}"
+    stdout = (
+        f"1. {identifier} (Ethernet)\n"
+        r"2. \Device\NPF_{11111111-2222-3333-4444-555555555555} (Wi-Fi)" "\n"
+        r"3. \Device\NPF_Loopback (Npcap Loopback Adapter)" "\n"
+    )
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append((list(command), dict(kwargs)))
+        return SimpleNamespace(returncode=0, stdout=stdout, stderr="")
+
+    monkeypatch.setattr(dumpcap_capture.subprocess, "run", fake_run)
+    backend = DumpcapCaptureBackend(executable=executable)
+
+    interfaces = backend.list_interfaces()
+
+    assert [item.name for item in interfaces] == [
+        r"\Device\NPF_Loopback",
+        r"\Device\NPF_{11111111-2222-3333-4444-555555555555}",
+        identifier,
+    ]
+    by_name = {item.name: item for item in interfaces}
+    assert by_name[identifier].description == "Ethernet"
+    assert by_name[r"\Device\NPF_{11111111-2222-3333-4444-555555555555}"].description == "Wi-Fi"
+    assert by_name[r"\Device\NPF_Loopback"].is_loopback is True
+    assert calls[0][0] == [executable, "-D"]
+    assert calls[0][1].get("shell") is not True
+    assert calls[0][1].get("encoding") == "utf-8"
+    assert calls[0][1].get("errors") == "replace"
+
+
+def test_liste_interfaces_windows_description_avec_parentheses():
+    identifier = r"\Device\NPF_{ABCDEF01-2345-6789-ABCD-EF0123456789}"
+    interfaces = list_interfaces_from_dumpcap_output(
+        f"1. {identifier} (Intel(R) Wi-Fi 6 AX201)\n"
+        r"2. \Device\NPF_{11111111-2222-3333-4444-555555555555} (vEthernet (WSL))"
+        "\n"
+    )
+
+    by_name = {item.name: item for item in interfaces}
+    assert by_name[identifier].description == "Intel(R) Wi-Fi 6 AX201"
+    assert (
+        by_name[r"\Device\NPF_{11111111-2222-3333-4444-555555555555}"].description
+        == "vEthernet (WSL)"
+    )
+
+
+def test_decouverte_executable_dumpcap_path_entre_guillemets():
+    custom = r"D:\Outils\Wireshark\dumpcap.exe"
+    resolved = resolve_dumpcap_executable(
+        windows=True,
+        environ={"DUMPCAP_PATH": f'"{custom}"'},
+        which=lambda name: None,
+        is_valid=lambda path: path == custom,
+    )
+    assert resolved == custom
+
+
+def test_liste_interfaces_dumpcap_output_sans_description():
+    interfaces = list_interfaces_from_dumpcap_output(
+        "1. wlp3s0\n2. lo (Loopback)\n3. any\n"
+    )
+
+    assert [item.name for item in interfaces] == ["any", "lo", "wlp3s0"]
+    assert next(item for item in interfaces if item.name == "lo").description == "Loopback"
+
+
+def test_identifiant_interface_windows_transmis_inchange_a_dumpcap():
+    identifier = r"\Device\NPF_{ABCDEF01-2345-6789-ABCD-EF0123456789}"
+    frame = eth_ipv4_tcp("10.0.0.1", "10.0.0.2", 50000, 443, flags=0x10)
+    pcap = build_pcap([(1.0, frame, None)])
+    backend = DumpcapCaptureBackend(
+        executable=r"C:\Program Files\Wireshark\dumpcap.exe"
+    )
+    packets, factory = run_backend_capture(backend, pcap, interface=identifier)
+
+    assert len(packets) == 1
+    command, kwargs = factory.calls[0]
+    assert command[command.index("-i") + 1] == identifier
+    assert kwargs.get("shell") is not True
+
+
+def test_mapping_absence_npcap_distincte_de_dumpcap_et_permissions():
+    npcap = map_dumpcap_failure(
+        "The capture session could not be initiated (The NPF driver isn't running).",
+        exit_code=1,
+    )
+    assert isinstance(npcap, CaptureBackendUnavailableError)
+    assert "Npcap" in str(npcap)
+
+    permission = map_dumpcap_failure(
+        "The capture session could not be initiated (Access is denied).",
+        exit_code=1,
+    )
+    assert isinstance(permission, CapturePermissionError)
+    assert "Permissions" in str(permission)

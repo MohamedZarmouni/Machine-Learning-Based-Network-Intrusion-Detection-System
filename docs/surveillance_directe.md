@@ -123,15 +123,24 @@ seul écart assumé avec les valeurs historiques du dataset.
   l'interface.
 - La lecture PCAP, la file de capture et les archives de flux sont bornées ;
   les enregistrements malformés sont ignorés sans arrêter la capture.
-- Les erreurs de permission, d'absence de `dumpcap` ou d'interface sont
-  remontées lisiblement dans l'interface, sans repli silencieux vers une
-  exécution privilégiée.
+- Les erreurs sont distinguées et remontées lisiblement dans l'interface :
+  `dumpcap`/`dumpcap.exe` absent/introuvable, Npcap/WinPcap absent ou pilote
+  indisponible, permissions de capture insuffisantes, interface inconnue. Aucun
+  repli silencieux vers une exécution privilégiée n'est effectué.
+- La découverte de l'exécutable vérifie `DUMPCAP_PATH` s'il est défini, puis
+  `PATH` (`dumpcap` sous Linux, `dumpcap.exe` sous Windows), puis les
+  emplacements standard Wireshark sous Windows
+  (`C:\Program Files\Wireshark\dumpcap.exe` et
+  `C:\Program Files (x86)\Wireshark\dumpcap.exe`). Le processus est toujours
+  lancé avec le chemin résolu et sans `shell=True`.
 - Pour la surveillance CICFlowMeter, seul l'IPv4 est traité ; les paquets non
   TCP/UDP sont normalisés avec protocole 0 et des ports nuls.
 - Le journal utilise la neutralisation de formules existante de
   `machine_learning/journal.py`.
 
 ### Installation et vérification par l'administrateur système
+
+#### Linux (Ubuntu)
 
 Exemple sur Ubuntu (à exécuter par l'administrateur, pas par l'application) :
 
@@ -163,6 +172,55 @@ streamlit run app.py
 Ne pas exécuter `setcap` sur `python`, le virtualenv ou Streamlit : seul le
 binaire système `dumpcap` porte les capacités réseau.
 
+#### Windows
+
+Prérequis installés par l'administrateur système :
+
+1. **Wireshark** (inclut `dumpcap.exe`, généralement dans
+   `C:\Program Files\Wireshark\`).
+2. **Npcap** (pilote de capture Windows ; cocher l'installation Npcap proposée
+   par Wireshark ou l'installer séparément). Sans Npcap, `dumpcap.exe` ne peut
+   pas énumérer ni capturer sur les interfaces.
+3. Lancer ensuite une nouvelle invite de commandes/PowerShell et vérifier :
+
+```powershell
+where.exe dumpcap.exe
+& "C:\Program Files\Wireshark\dumpcap.exe" -D
+```
+
+`dumpcap.exe -D` doit lister les interfaces avec leur identifiant complet, par
+exemple :
+
+```text
+1. \Device\NPF_{...} (Ethernet)
+2. \Device\NPF_{...} (Wi-Fi)
+```
+
+L'application utilise ces identifiants tels quels pour `-i` (elle ne suppose
+pas le format Linux `wlp3s0`). Test manuel de capture sans élever
+l'application (arrêter avec Ctrl+C) :
+
+```powershell
+& "C:\Program Files\Wireshark\dumpcap.exe" -i "\Device\NPF_{...}" -p -P -c 1 -w "$env:TEMP\test-dumpcap.pcap"
+```
+
+Découverte de l'exécutable :
+
+- `shutil.which("dumpcap.exe")` recherche d'abord `dumpcap.exe` dans `PATH`.
+- Si absent du `PATH`, l'application vérifie
+  `C:\Program Files\Wireshark\dumpcap.exe` puis
+  `C:\Program Files (x86)\Wireshark\dumpcap.exe`.
+- Pour une installation personnalisée, définir `DUMPCAP_PATH` avant de lancer
+  Streamlit :
+
+```powershell
+$env:DUMPCAP_PATH = "D:\Wireshark\dumpcap.exe"
+streamlit run app.py
+```
+
+L'application ne modifie jamais le `PATH`, les permissions ou le pilote Npcap,
+et ne s'exécute jamais elle-même en administrateur.
+
 ## 6. Vérification
 
 Tests ajoutés :
@@ -171,7 +229,11 @@ Tests ajoutés :
   unique, absence de sudo, extraction et intégration `PacketMetadata` vers
   `FlowGenerator`, extraction CIC réelle, enregistrements malformés/tronqués,
   permissions, exécutable absent, débordement de file, terminaison inattendue,
-  cycles démarrage/arrêt répétés.
+  cycles démarrage/arrêt répétés, découverte cross-platform de `dumpcap`
+  (Linux/Windows, PATH, chemins standard Wireshark, `DUMPCAP_PATH`), absence de
+  Npcap distincte des permissions, énumération `dumpcap -D` sous Windows,
+  descriptions contenant des parenthèses imbriquées, décodage UTF-8 avec
+  remplacement et transmission inchangée des identifiants `\Device\NPF_{...}`.
 - `tests/test_live_features.py` : schéma exact, formules, premier paquet
   dupliqué, écart-type d'échantillon, drapeaux, fenêtres, headers, bulk,
   sous-flux, actif/inactif, timeouts, FIN/RST, éviction, flush, malformed,
@@ -189,14 +251,20 @@ Commande exécutée :
 venv/bin/python -m pytest tests -q
 ```
 
-Résultat : `368 passed, 1 skipped`.
+Résultat : `381 passed, 1 skipped`.
 
 ### Limites de vérification
 
 - Les tests unitaires du backend `dumpcap` utilisent des sous-processus
-  simulés. La capture réelle a été vérifiée sur `wlp3s0` en utilisateur normal
-  avec `dumpcap` configuré, mais aucune campagne de mesure de performance ni
-  validation statistique du modèle en direct n'a été réalisée.
+  simulés. La capture réelle a été vérifiée sur `wlp3s0` sous Linux en
+  utilisateur normal avec `dumpcap` configuré, mais aucune campagne de mesure
+  de performance ni validation statistique du modèle en direct n'a été
+  réalisée.
+- La découverte de `dumpcap.exe` sous Windows (PATH, chemins standard Wireshark,
+  `DUMPCAP_PATH`) et l'énumération/transmission des identifiants
+  `dumpcap.exe -D` sont couvertes par des tests simulés. La capture réelle de
+  paquets sous Windows n'a pas été validée sur une machine Windows dans ce
+  changement.
 - Aucune comparaison bit à bit avec le binaire Windows CICFlowMeter n'a été
   réalisée ; la compatibilité repose sur le code source et les CSV du dataset.
 - Les métriques de bulk diffèrent volontairement des zéros du dataset.
